@@ -2,1172 +2,1009 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8" />
-<title>WhatsApp</title>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Zomoz WhatsApp</title>
 <script src="https://live.zwidgets.com/js-sdk/1.2/ZohoEmbededAppSDK.min.js"></script>
 <style>
   :root{
-    --wa-green: #128C7E;
-    --wa-green-light: #DCF8C6;
-    --ink: #1F2328;
-    --ink-soft: #6B7280;
-    --line: #E5E7EB;
-    --bg: #F7F8FA;
-    --bubble-in: #FFFFFF;
-    --danger: #D64545;
+    --fs: 16px;               /* base text size — changed by the A- / A+ buttons */
+    --head:#00695C; --accent:#00806A; --accent-dk:#00604F; --accent-soft:#E3F4EF;
+    --chat:#EFE9E1; --in:#FFFFFF; --out:#DCF7D0;
+    --ink:#14201D; --soft:#52605C; --line:#DCE3E0; --panel:#FFFFFF; --field:#F3F6F5;
+    --red:#B3261E; --red-soft:#FCE8E6; --amber:#8A5300; --amber-soft:#FFF1D6; --link:#0B63B0;
+    --read:#1295D8;
   }
   *{ box-sizing:border-box; }
-  html,body{
-    margin:0; padding:0; height:100%;
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-    color:var(--ink);
-    background:var(--bg);
-  }
-  #app{ display:flex; flex-direction:column; height:100vh; min-height:420px; }
+  [hidden]{ display:none !important; }
+  html,body{ margin:0; padding:0; height:100%; overflow:hidden; }
+  body{ font-family:"Segoe UI",-apple-system,BlinkMacSystemFont,Roboto,"Noto Sans",Helvetica,Arial,sans-serif;
+        font-size:var(--fs); line-height:1.45; color:var(--ink); background:var(--chat); }
+  button,input,textarea,select{ font:inherit; color:inherit; }
+  button{ cursor:pointer; border:0; background:none; }
+  button:disabled{ cursor:default; opacity:.5; }
+  :focus-visible{ outline:3px solid #5AA9E6; outline-offset:2px; }
+  svg.i{ width:1.4em; height:1.4em; display:block; flex:none; fill:none; stroke:currentColor;
+         stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
 
-  /* header */
-  #header{
-    display:flex; align-items:center; justify-content:space-between;
-    padding:10px 14px; background:#fff; border-bottom:1px solid var(--line); flex-shrink:0;
-  }
-  #header .who{ display:flex; flex-direction:column; }
-  #header .who .name{ font-size:13px; font-weight:600; }
-  #header .who .num{ font-size:11.5px; color:var(--ink-soft); }
-  #header .num button{
-    border:none; background:none; color:var(--wa-green); font-size:11px; cursor:pointer; padding:0; margin-left:6px;
-    text-decoration:underline;
-  }
-  #status-dot{ width:8px; height:8px; border-radius:50%; background:#C4C7CC; margin-right:6px; display:inline-block; }
-  #status-dot.live{ background:#2FBF71; }
+  #app{ height:100vh; min-height:300px; display:flex; }
+  #chat{ flex:1; min-width:0; display:flex; flex-direction:column; position:relative; }
 
-  /* body */
-  #thread{ flex:1; overflow-y:auto; padding:14px; display:flex; flex-direction:column; gap:8px; }
-  .bubble{
-    max-width:78%; padding:7px 10px; border-radius:10px; font-size:13px; line-height:1.4;
-    box-shadow:0 1px 1px rgba(0,0,0,0.05); position:relative; white-space:pre-wrap; word-break:break-word;
-  }
-  .bubble.in{ align-self:flex-start; background:var(--bubble-in); border:1px solid var(--line); border-top-left-radius:2px; }
-  .bubble.out{ align-self:flex-end; background:var(--wa-green-light); border-top-right-radius:2px; }
-  .bubble .meta{ display:block; margin-top:3px; font-size:10px; color:var(--ink-soft); text-align:right; }
-  .ticks{ margin-left:3px; font-size:11px; letter-spacing:-1px; }
-  .ticks.sent{ color:var(--ink-soft); }
-  .ticks.delivered{ color:var(--ink-soft); }
-  .ticks.read{ color:#34B7F1; }
-  .bubble.failed{ border-color:var(--danger); }
-  .bubble.failed .meta{ color:var(--danger); }
-  .bubble-text{ white-space:pre-wrap; }
+  /* ---- header ---- */
+  #header{ background:var(--head); color:#fff; display:flex; align-items:center; gap:12px; padding:9px 14px; flex:none; }
+  #avatar{ width:42px; height:42px; border-radius:50%; background:#fff; color:var(--head); font-weight:700;
+           display:grid; place-items:center; flex:none; font-size:16px; }
+  #who{ flex:1; min-width:0; }
+  #lead-name{ font-size:1.1em; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #lead-sub{ font-size:.86em; color:#D6EFE9; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .hbtn{ color:#fff; border-radius:8px; min-width:40px; height:40px; display:grid; place-items:center; font-weight:600; }
+  .hbtn:hover{ background:rgba(255,255,255,.16); }
+  #tpl-open{ display:flex; align-items:center; gap:8px; background:#fff; color:var(--accent-dk); padding:0 14px; height:40px;
+             border-radius:20px; font-weight:600; white-space:nowrap; }
+  #tpl-open:hover{ background:var(--accent-soft); }
 
-  .react-trigger{
-    position:absolute; top:-6px; right:-6px; width:20px; height:20px; border-radius:50%;
-    background:#fff; border:1px solid var(--line); font-size:11px; line-height:1; cursor:pointer;
-    display:flex; align-items:center; justify-content:center; padding:0; opacity:0.55;
-  }
-  .react-trigger:hover{ opacity:1; }
+  /* ---- reply window strip ---- */
+  #window{ display:flex; align-items:center; gap:8px; padding:7px 14px; font-size:.9em; flex:none; background:var(--accent-soft); color:var(--accent-dk); }
+  #window.soon,#window.closed{ background:var(--amber-soft); color:var(--amber); }
+  #window svg.i{ width:1.15em; height:1.15em; }
 
-  .reaction-badge{
-    position:absolute; bottom:-10px; left:8px; background:#fff; border:1px solid var(--line);
-    border-radius:10px; padding:1px 5px; font-size:11px; box-shadow:0 1px 1px rgba(0,0,0,0.08);
-  }
-  .bubble.out .reaction-badge{ left:auto; right:8px; }
+  /* ---- thread ---- */
+  #thread{ flex:1; min-height:0; overflow-y:auto; padding:14px 5% 18px; display:flex; flex-direction:column; gap:3px;
+           background-color:var(--chat); }
+  .day{ align-self:center; background:#fff; color:var(--soft); font-size:.82em; padding:4px 12px; border-radius:8px; margin:12px 0 8px;
+        box-shadow:0 1px 1px rgba(0,0,0,.08); }
+  #older{ align-self:center; background:#fff; color:var(--accent-dk); font-weight:600; font-size:.9em; padding:7px 16px; border-radius:18px; margin-bottom:6px;
+          box-shadow:0 1px 2px rgba(0,0,0,.12); }
+  .msg{ display:flex; align-items:center; gap:4px; max-width:100%; }
+  .msg.out{ flex-direction:row-reverse; }
+  .msg.first{ margin-top:8px; }
+  .msg.reacted{ margin-bottom:17px; }
+  .bubble{ position:relative; max-width:min(76%,560px); min-width:92px; padding:7px 10px 6px; border-radius:10px; background:var(--in);
+           box-shadow:0 1px 1px rgba(0,0,0,.13); overflow-wrap:anywhere; }
+  .msg.out .bubble{ background:var(--out); }
+  .msg.first.in .bubble{ border-top-left-radius:2px; }
+  .msg.first.out .bubble{ border-top-right-radius:2px; }
+  .bubble.flash{ animation:flash 1.4s; }
+  @keyframes flash{ 0%,60%{ box-shadow:0 0 0 4px #7CC7B5; } }
+  .text{ white-space:pre-wrap; }
+  .text a{ color:var(--link); text-decoration:underline; }
+  .text code{ font-family:Consolas,Menlo,monospace; font-size:.92em; }
+  .foot{ color:var(--soft); font-size:.85em; margin-top:4px; }
+  .meta{ display:flex; justify-content:flex-end; align-items:center; gap:4px; font-size:.75em; color:var(--soft); margin-top:2px; }
+  .meta svg.i{ width:1.45em; height:1.45em; }
+  .meta .read{ color:var(--read); }
+  .fail{ display:flex; gap:6px; align-items:flex-start; background:var(--red-soft); color:var(--red); font-size:.86em; border-radius:6px; padding:6px 8px; margin-top:6px; }
+  .fail svg.i{ width:1.2em; height:1.2em; margin-top:.1em; }
+  .tag{ display:inline-flex; align-items:center; gap:5px; font-size:.78em; font-weight:600; color:var(--accent-dk); margin-bottom:3px; }
+  .tag svg.i{ width:1.15em; height:1.15em; }
+  .fwd{ font-size:.8em; font-style:italic; color:var(--soft); }
+  .qr{ display:flex; flex-wrap:wrap; gap:6px; margin-top:7px; padding-top:7px; border-top:1px solid rgba(0,0,0,.09); }
+  .qr span{ background:rgba(255,255,255,.75); border:1px solid rgba(0,0,0,.08); color:var(--accent-dk); font-size:.85em; font-weight:600; border-radius:14px; padding:3px 11px; }
+  .quote{ display:block; width:100%; text-align:left; background:rgba(0,0,0,.055); border-radius:6px; padding:5px 9px; margin-bottom:5px; font-size:.87em; color:var(--soft); }
+  .quote b{ display:block; color:var(--accent-dk); }
+  .quote span{ display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+  .acts{ display:flex; opacity:0; transition:opacity .12s; }
+  .msg:hover .acts,.msg:focus-within .acts{ opacity:1; }
+  @media (hover:none){ .acts{ opacity:.65; } }
+  .acts button{ width:34px; height:34px; border-radius:50%; display:grid; place-items:center; color:var(--soft); }
+  .acts button:hover{ background:rgba(0,0,0,.08); }
+  .acts svg.i{ width:18px; height:18px; }
+  .reacts{ position:absolute; bottom:-15px; left:8px; background:#fff; border-radius:12px; padding:1px 7px; font-size:15px; line-height:1.4; box-shadow:0 1px 3px rgba(0,0,0,.25); }
+  .msg.out .reacts{ left:auto; right:8px; }
+  .picker{ position:absolute; z-index:5; background:#fff; border-radius:24px; padding:4px 8px; display:flex; box-shadow:0 3px 14px rgba(0,0,0,.25); }
+  .picker button{ font-size:23px; width:40px; height:40px; border-radius:50%; }
+  .picker button:hover,.picker button.on{ background:#E7ECEA; }
+  .sys{ align-self:center; max-width:88%; text-align:center; background:#FFF8E5; color:#5F4A12; font-size:.86em; border-radius:8px; padding:6px 13px; margin:7px 0; box-shadow:0 1px 1px rgba(0,0,0,.08); }
 
-  .reaction-picker{
-    position:absolute; top:-34px; right:-6px; background:#fff; border:1px solid var(--line);
-    border-radius:20px; padding:3px 5px; display:flex; gap:2px; box-shadow:0 2px 6px rgba(0,0,0,0.15);
-    z-index:5;
-  }
-  .reaction-picker button{
-    border:none; background:none; font-size:16px; padding:2px 4px; cursor:pointer; border-radius:50%;
-  }
-  .reaction-picker button:hover, .reaction-picker button.active{ background:var(--bg); }
-
-  .attachment-box{
-    margin-bottom:4px; font-size:11.5px; color:var(--ink-soft);
-    display:flex; align-items:center; gap:6px;
-  }
-  .attachment-file-link{
-    display:inline-block; color:var(--wa-green); text-decoration:underline; font-size:12.5px;
-  }
-  .attachment-copy-btn{
-    border:none; background:none; cursor:pointer; font-size:13px; padding:2px 4px; line-height:1;
-    border-radius:4px; flex-shrink:0;
-  }
-  .attachment-copy-btn:hover{ background:rgba(0,0,0,0.06); }
-
-  .day-sep{ align-self:center; font-size:10.5px; color:var(--ink-soft); background:#EDEFF2; padding:2px 8px; border-radius:8px; margin:4px 0; }
-
-  #empty, #loading, #error{
-    margin:auto; text-align:center; color:var(--ink-soft); font-size:13px; padding:20px; max-width:280px;
-  }
-  #error{ color:var(--danger); }
-  #loading .spinner{
-    width:22px; height:22px; border:2.5px solid var(--line); border-top-color:var(--wa-green);
-    border-radius:50%; margin:0 auto 10px; animation:spin 0.8s linear infinite;
-  }
+  /* ---- media ---- */
+  .media{ margin:-2px -5px 5px; }
+  .photo{ display:grid; place-items:center; width:270px; max-width:100%; min-height:150px; border-radius:8px; overflow:hidden; background:rgba(0,0,0,.07); color:var(--soft); font-size:.9em; padding:0; }
+  .photo img{ display:block; width:100%; max-height:330px; object-fit:cover; }
+  .photo .ph{ display:grid; justify-items:center; gap:7px; padding:14px; }
+  .file{ display:flex; align-items:center; gap:11px; width:290px; max-width:100%; text-align:left; background:rgba(0,0,0,.055); border-radius:8px; padding:10px 12px; }
+  .file:hover{ background:rgba(0,0,0,.09); }
+  .file .ic{ width:42px; height:42px; border-radius:8px; background:var(--accent); color:#fff; display:grid; place-items:center; flex:none; }
+  .file .ic.pdf{ background:#C5352B; } .file .ic.sheet{ background:#1E7B45; } .file .ic.doc{ background:#2B5DB8; } .file .ic.play{ background:#6A4BB3; }
+  .file b{ display:block; font-weight:600; overflow:hidden; text-overflow:ellipsis; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
+  .file small{ color:var(--soft); font-size:.85em; }
+  .gone{ display:flex; gap:9px; align-items:flex-start; width:290px; max-width:100%; background:rgba(0,0,0,.055); border-radius:8px; padding:10px 12px; font-size:.88em; color:var(--soft); }
+  .gone b{ color:var(--ink); display:block; }
+  .spin{ width:24px; height:24px; border:3px solid rgba(0,0,0,.14); border-top-color:var(--accent); border-radius:50%; animation:spin .8s linear infinite; }
   @keyframes spin{ to{ transform:rotate(360deg); } }
 
-  /* cold-start template panel */
-  #cold-start{ padding:14px; border-top:1px solid var(--line); background:#fff; }
-  #cold-start p{ font-size:12px; color:var(--ink-soft); margin:0 0 8px; }
-  #cold-start input, #tpl-select{
-    width:100%; padding:8px; font-size:12.5px; border:1px solid var(--line); border-radius:6px; margin-bottom:6px;
-    background:#fff; font-family:inherit;
-  }
-  #cold-start button{
-    width:100%; padding:8px; font-size:12.5px; font-weight:600; color:#fff; background:var(--wa-green);
-    border:none; border-radius:6px; cursor:pointer;
-  }
-  #cold-start button:disabled{ opacity:0.5; cursor:default; }
+  .state{ margin:auto; text-align:center; background:#fff; border-radius:12px; padding:22px 26px; max-width:370px; color:var(--soft); box-shadow:0 1px 2px rgba(0,0,0,.1); }
+  .state b{ display:block; color:var(--ink); font-size:1.1em; margin-bottom:5px; }
+  .state .spin{ margin:0 auto 10px; }
 
-  #tpl-preview{
-    background:var(--wa-green-light); border:1px solid var(--line); border-radius:8px;
-    padding:8px 10px; font-size:12.5px; line-height:1.45; white-space:pre-wrap; margin-bottom:8px;
-  }
-  #tpl-preview .var{ background:#fff3b0; border-radius:3px; padding:0 2px; }
-  #tpl-preview .var.empty{ background:#f3d4d4; }
+  /* ---- composer ---- */
+  #reply-bar{ display:flex; align-items:center; gap:10px; background:#F0F3F2; padding:8px 14px 0; }
+  #reply-bar .quote{ margin:0; background:#fff; flex:1; min-width:0; }
+  #bottom{ flex:none; background:#F0F3F2; }
+  #composer{ display:flex; align-items:flex-end; gap:6px; padding:9px 12px; }
+  .cbtn{ width:44px; height:44px; border-radius:50%; display:grid; place-items:center; color:var(--soft); flex:none; }
+  .cbtn:hover{ background:#DEE5E2; }
+  #box{ flex:1; min-width:0; resize:none; border:1px solid var(--line); background:#fff; border-radius:22px; padding:10px 16px; height:44px; max-height:130px; line-height:1.4; }
+  #box:focus{ outline:none; border-color:var(--accent); }
+  #send{ background:var(--accent); color:#fff; }
+  #send:hover{ background:var(--accent-dk); }
+  #send.rec{ background:var(--red); }
+  #closed-bar{ padding:12px 14px; display:flex; align-items:center; gap:14px; flex-wrap:wrap; }
+  #closed-bar p{ margin:0; flex:1; min-width:200px; font-size:.93em; }
+  .primary{ display:inline-flex; align-items:center; justify-content:center; gap:8px; background:var(--accent); color:#fff; font-weight:600; border-radius:24px; padding:11px 22px; min-height:46px; }
+  .primary:hover:not(:disabled){ background:var(--accent-dk); }
+  #status{ padding:0 18px 8px; font-size:.88em; color:var(--soft); }
+  #status.err{ color:var(--red); }
 
-  .tpl-param-row{ margin-bottom:6px; }
-  .tpl-param-row label{ display:block; font-size:10.5px; color:var(--ink-soft); margin-bottom:2px; }
-  .tpl-param-select{
-    width:100%; padding:5px 6px; font-size:11px; border:1px solid var(--line); border-radius:6px;
-    margin-bottom:3px; background:#fff; color:var(--ink-soft); font-family:inherit;
-  }
-  .tpl-param-row input{
-    width:100%; padding:6px 8px; font-size:12px; border:1px solid var(--line); border-radius:6px;
-  }
+  /* ---- templates panel ---- */
+  #panel{ width:420px; flex:none; background:var(--panel); border-left:1px solid var(--line); display:flex; flex-direction:column; min-height:0; }
+  .phead{ display:flex; align-items:center; gap:8px; padding:9px 10px 9px 16px; min-height:60px; border-bottom:1px solid var(--line); flex:none; }
+  .phead h2{ margin:0; font-size:1.12em; flex:1; min-width:0; }
+  .pbtn{ width:42px; height:42px; border-radius:50%; display:grid; place-items:center; color:var(--soft); flex:none; }
+  .pbtn:hover{ background:var(--field); }
+  .ptools{ padding:11px 14px 9px; border-bottom:1px solid var(--line); flex:none; }
+  .search{ display:flex; align-items:center; gap:9px; background:var(--field); border-radius:22px; padding:0 15px; color:var(--soft); }
+  .search input{ flex:1; min-width:0; border:0; background:none; height:42px; outline:none; color:var(--ink); }
+  .search:focus-within{ box-shadow:0 0 0 2px var(--accent); }
+  .tabs{ display:flex; gap:5px; margin-top:10px; background:var(--field); padding:4px; border-radius:12px; }
+  .tabs button{ flex:1; border-radius:9px; padding:8px 4px; font-weight:600; font-size:.93em; color:var(--soft); }
+  .tabs button[aria-pressed=true]{ background:#fff; color:var(--accent-dk); box-shadow:0 1px 3px rgba(0,0,0,.17); }
+  #list{ flex:1; min-height:0; overflow-y:auto; padding:4px 14px 18px; }
+  .ghead{ display:flex; align-items:center; gap:8px; font-weight:700; margin:16px 0 8px; color:var(--g); }
+  .ghead svg.i{ width:1.2em; height:1.2em; }
+  .card{ display:flex; gap:12px; width:100%; text-align:left; border:1px solid var(--line); border-radius:12px; padding:12px; margin-bottom:8px; background:#fff; }
+  .card:hover{ border-color:var(--g); background:var(--gs); }
+  .card .tile{ width:44px; height:44px; border-radius:11px; background:var(--g); color:#fff; display:grid; place-items:center; flex:none; }
+  .card .cb{ flex:1; min-width:0; }
+  .card b{ display:block; line-height:1.3; }
+  .card p{ margin:3px 0 7px; font-size:.88em; color:var(--soft); display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+  .chip{ display:inline-flex; align-items:center; gap:5px; font-size:.82em; font-weight:600; border-radius:12px; padding:3px 10px; background:#EDF0EF; color:var(--soft); }
+  .chip svg.i{ width:1.2em; height:1.2em; }
+  .chip.sent{ background:#D9F2E2; color:#14613A; } .chip.read{ background:#DBEEFA; color:#0B5688; } .chip.failed{ background:var(--red-soft); color:var(--red); }
+  .kind{ font-size:.82em; color:var(--soft); margin-left:7px; }
+  .none{ text-align:center; color:var(--soft); padding:34px 14px; }
 
-  #template-toggle{ padding:6px 12px; background:#fff; border-top:1px solid var(--line); }
-  #template-toggle-btn{
-    border:none; background:none; color:var(--wa-green); font-size:11.5px; cursor:pointer; padding:2px 0;
-    text-decoration:underline;
-  }
+  #detail{ flex:1; min-height:0; display:flex; flex-direction:column; }
+  #detail .scroll{ flex:1; min-height:0; overflow-y:auto; }
+  .stage{ background:var(--chat); padding:16px 14px; }
+  .stage .bubble{ background:var(--out); max-width:100%; }
+  .stage .photo{ width:100%; }
+  .v{ background:#FFF0A8; border-radius:3px; padding:0 3px; } .v.empty{ background:#FFD3CE; color:var(--red); font-weight:600; }
+  .form{ padding:14px 16px 6px; }
+  .form h3{ margin:0 0 10px; font-size:1em; }
+  .fld{ margin-bottom:13px; }
+  .fld label{ display:block; font-weight:600; font-size:.92em; margin-bottom:5px; }
+  .fld input{ width:100%; height:46px; border:1.5px solid #B9C4C0; border-radius:9px; padding:0 13px; background:#fff; }
+  .fld input:focus{ outline:none; border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-soft); }
+  .fld.miss input{ border-color:var(--red); }
+  .note{ margin:14px 16px 0; padding:10px 13px; border-radius:9px; font-size:.9em; background:var(--amber-soft); color:var(--amber); }
+  .pfoot{ padding:12px 16px; border-top:1px solid var(--line); flex:none; }
+  .pfoot .primary{ width:100%; }
+  .pfoot p{ margin:0 0 9px; font-size:.9em; color:var(--red); }
 
-  /* composer */
-  #composer{
-    display:flex; align-items:flex-end; gap:8px; padding:10px 12px; background:#fff; border-top:1px solid var(--line); flex-shrink:0;
+  @media (max-width:899px){
+    #panel{ position:fixed; inset:0; width:auto; z-index:20; border:0; }
+    #thread{ padding-left:10px; padding-right:10px; }
+    .bubble{ max-width:84%; }
   }
-  #composer textarea{
-    flex:1; resize:none; border:1px solid var(--line); border-radius:8px; padding:8px 10px; font-size:13px;
-    font-family:inherit; max-height:90px; min-height:36px;
+  @media (max-width:560px){
+    #tpl-open span{ display:none; } #tpl-open{ padding:0 11px; } #avatar{ display:none; }
+    .acts button{ width:28px; }
   }
-  #composer button{
-    background:var(--wa-green); color:#fff; border:none; border-radius:8px; padding:8px 14px; font-size:12.5px;
-    font-weight:600; cursor:pointer; flex-shrink:0;
+  @media (max-height:460px){
+    #header{ padding:5px 12px; } #avatar{ width:34px; height:34px; } #window{ padding:3px 14px; } #composer{ padding:5px 12px; }
+    .phead{ min-height:0; padding-top:4px; padding-bottom:4px; } .ptools{ padding:6px 14px; } .tabs{ margin-top:6px; }
   }
-  #composer button:disabled{ opacity:0.5; cursor:default; }
-  #attach-btn{
-    background:none !important; color:var(--ink-soft) !important; font-size:18px; padding:4px 6px !important;
-    line-height:1;
-  }
-  #record-btn{
-    background:none !important; color:var(--ink-soft) !important; font-size:18px; padding:4px 6px !important;
-    line-height:1;
-  }
-  #record-btn.recording{
-    color:var(--danger) !important;
-    animation:pulse 1.2s ease-in-out infinite;
-  }
-  @keyframes pulse{ 0%,100%{ opacity:1; } 50%{ opacity:0.4; } }
-  #upload-status{
-    font-size:10.5px; color:var(--ink-soft); padding:0 12px 6px; background:#fff;
-  }
-  #window-note{ font-size:11px; padding:6px 12px; background:#fff; font-weight:600; }
-  #window-note.ok{ color:var(--ink-soft); font-weight:400; }
-  #window-note.soon{ color:#C98A0A; }
-  #window-note.closed{ color:var(--danger); }
+  @media (prefers-reduced-motion:reduce){ *{ animation-duration:1.5s !important; transition:none !important; } }
 
-  #reply-banner{
-    display:flex; align-items:center; justify-content:space-between; gap:8px;
-    padding:6px 12px; background:#f0f0f0; border-top:1px solid var(--line); font-size:11.5px;
-  }
-  #reply-banner-text{ color:var(--ink-soft); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  #reply-banner-cancel{
-    border:none; background:none; cursor:pointer; font-size:12px; color:var(--ink-soft); flex-shrink:0;
-  }
-  .reply-trigger{
-    position:absolute; top:-6px; left:-6px; width:20px; height:20px; border-radius:50%;
-    background:#fff; border:1px solid var(--line); font-size:10px; line-height:1; cursor:pointer;
-    display:flex; align-items:center; justify-content:center; padding:0; opacity:0.55;
-  }
-  .reply-trigger:hover{ opacity:1; }
-
-  .quoted-reply{
-    border-left:3px solid var(--wa-green); background:rgba(0,0,0,0.04); border-radius:4px;
-    padding:3px 6px; margin-bottom:4px; font-size:11px; color:var(--ink-soft);
-    white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
-  }
+  /* ---- viewer + toast ---- */
+  #viewer{ position:fixed; inset:0; z-index:40; background:#101715; color:#fff; display:flex; flex-direction:column; }
+  #viewer header{ display:flex; align-items:center; gap:4px; padding:7px 10px 7px 18px; flex:none; }
+  #viewer header b{ flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:600; }
+  #viewer .vb{ color:#fff; height:44px; min-width:44px; padding:0 13px; border-radius:22px; display:flex; align-items:center; justify-content:center; gap:7px; font-weight:600; text-decoration:none; }
+  #viewer .vb:hover{ background:rgba(255,255,255,.16); }
+  #vbody{ flex:1; min-height:0; overflow:auto; display:flex; flex-direction:column; align-items:center; padding:8px; gap:10px; }
+  #vbody img,#vbody video{ max-width:100%; max-height:100%; margin:auto; object-fit:contain; }
+  #vbody canvas{ max-width:100%; height:auto; background:#fff; }
+  #vbody .state{ color:var(--soft); }
+  #toast{ position:fixed; left:50%; bottom:86px; transform:translateX(-50%); z-index:50; background:#14201D; color:#fff; padding:11px 20px; border-radius:24px; font-weight:600; box-shadow:0 4px 16px rgba(0,0,0,.3); max-width:90%; }
 </style>
 </head>
 <body>
 <div id="app">
-  <div id="header">
-    <div class="who">
-      <div class="name"><span id="status-dot"></span><span id="lead-name">Loading…</span></div>
-      <div class="num" id="lead-number">—</div>
+  <section id="chat" aria-label="WhatsApp chat">
+    <div id="header">
+      <div id="avatar" aria-hidden="true"></div>
+      <div id="who"><div id="lead-name">Loading…</div><div id="lead-sub">Zomoz WhatsApp</div></div>
+      <button class="hbtn" id="fs-down" type="button" title="Smaller text" aria-label="Smaller text">A&minus;</button>
+      <button class="hbtn" id="fs-up" type="button" title="Bigger text" aria-label="Bigger text" style="font-size:1.2em">A+</button>
+      <button id="tpl-open" type="button" aria-label="Templates"><i data-i="template"></i><span>Templates</span></button>
     </div>
-  </div>
+    <div id="window" hidden></div>
+    <div id="thread"><div class="state"><div class="spin"></div>Loading conversation…</div></div>
+    <div id="bottom" hidden>
+      <div id="reply-bar" hidden>
+        <div class="quote"><b>Replying to</b><span id="reply-text"></span></div>
+        <button class="cbtn" id="reply-cancel" type="button" title="Cancel reply" aria-label="Cancel reply"><i data-i="close"></i></button>
+      </div>
+      <div id="composer">
+        <button class="cbtn" id="attach" type="button" title="Send a photo or file" aria-label="Send a photo or file"><i data-i="clip"></i></button>
+        <input id="file" type="file" hidden accept="image/*,video/mp4,video/3gpp,audio/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv" />
+        <textarea id="box" rows="1" placeholder="Type a message" aria-label="Type a message"></textarea>
+        <button class="cbtn" id="send" type="button"></button>
+      </div>
+      <div id="closed-bar" hidden>
+        <p id="closed-text"></p>
+        <button class="primary" id="closed-btn" type="button"><i data-i="template"></i>Choose a template</button>
+      </div>
+      <div id="status" role="status" hidden></div>
+    </div>
+  </section>
 
-  <div id="thread"></div>
-  <div id="loading"><div class="spinner"></div>Loading conversation…</div>
-  <div id="empty" style="display:none"></div>
-  <div id="error" style="display:none"></div>
-
-  <div id="template-toggle" style="display:none">
-    <button id="template-toggle-btn" type="button">Send a template message</button>
-  </div>
-
-  <div id="cold-start" style="display:none">
-    <p id="cold-start-text">No WhatsApp conversation with this number yet. WhatsApp requires an approved template to start one.</p>
-    <select id="tpl-select"><option value="">Loading templates…</option></select>
-    <div id="tpl-preview" style="display:none"></div>
-    <div id="tpl-params-container"></div>
-    <button id="tpl-send" disabled>Select a template</button>
-  </div>
-
-  <div id="reply-banner" style="display:none">
-    <div id="reply-banner-text"></div>
-    <button id="reply-banner-cancel" type="button">✕</button>
-  </div>
-  <div id="window-note" style="display:none"></div>
-  <div id="composer" style="display:none">
-    <button id="attach-btn" type="button" title="Attach image, video, or document">📎</button>
-    <input id="file-input" type="file" accept="image/*,video/*,application/pdf" style="display:none" />
-    <button id="record-btn" type="button" title="Record a voice message">🎤</button>
-    <textarea id="msg-box" placeholder="Type a reply…" rows="1"></textarea>
-    <button id="send-btn">Send</button>
-  </div>
-  <div id="upload-status" style="display:none"></div>
+  <aside id="panel" aria-label="Message templates" hidden>
+    <div id="browse" style="display:contents">
+      <div class="phead"><h2>Templates</h2>
+        <button class="pbtn" id="panel-close" type="button" title="Close templates" aria-label="Close templates"><i data-i="close"></i></button></div>
+      <div class="ptools">
+        <label class="search"><i data-i="search"></i><input id="q" type="search" placeholder="Search templates" aria-label="Search templates" /></label>
+        <div class="tabs" id="tabs"></div>
+      </div>
+      <div id="list"><div class="none">Loading templates…</div></div>
+    </div>
+    <div id="detail" hidden></div>
+  </aside>
 </div>
+<div id="viewer" role="dialog" aria-modal="true" aria-label="File viewer" hidden>
+  <header><b id="vname"></b>
+    <button class="vb" id="vopen" type="button"><i data-i="external"></i>New tab</button>
+    <a class="vb" id="vsave"><i data-i="download"></i>Download</a>
+    <button class="vb" id="vclose" type="button" aria-label="Close"><i data-i="close"></i></button></header>
+  <div id="vbody"></div>
+</div>
+<div id="toast" role="status" hidden></div>
 
 <script>
 /* =========================================================================
-   CONFIG — things you'll likely want to change
+   CONFIG — the only part that differs between clients
    ========================================================================= */
 var CONFIG = {
-  // Name of the Zoho CRM Connection you create for Zernio (Setup > Developer
-  // Space > Connections). The connection stores the Zernio API key so it
-  // never has to live in this client-side file.
-  ZOHO_CONNECTION_NAME: "zernio",
-
-  // Zernio's API base (see docs.zernio.com — Base URL).
-  ZERNIO_BASE_URL: "https://zernio.com/api/v1",
-
-  // REQUIRED when the connected Zernio account has more than one WhatsApp
-  // number on it. This widget will only ever show/send on conversations
-  // belonging to this exact account — a search hit belonging to a
-  // different client's WhatsApp number is discarded, not just deprioritized.
-  // Get this from Zernio's GET /v1/accounts (the _id field for the account
-  // this specific module/client should use).
+  LABEL: "Zomoz",
   ZERNIO_ACCOUNT_ID: "6a7c18f977555aae01f0ec6b",
+  ZOHO_CONNECTION_NAME: "zernio",
+  ZERNIO_BASE_URL: "https://zernio.com/api/v1",
+  // Shared Apps Script backend (Code.gs) — used for sending and opening files.
+  APPS_SCRIPT_EXEC_URL: "https://script.google.com/macros/s/AKfycbz_8z2B0aDQNXgGdJUTsfGi7VdjYB9_TNU0cr0gd2fH_75HwGDTHg_vTlpeFvRY5XqEtg/exec",
 
-  // CRM fields (on this module) to try, in order, when looking for a
-  // WhatsApp number for this record.
+  // CRM fields on this module
   PHONE_FIELDS: ["Mobile", "Phone"],
+  NAME_FIELDS: ["Full_Name", "Last_Name"],
+  REF_FIELD: "Unique_Franchise_Lead_No",          // lead number, e.g. LD-122444
+  STATUS_FIELD: "Lead_Status",
+  MEETING_FIELD: "Meeting_Date_Time",
+  SENIOR_FIELD: "Senior",
 
-  // CRM fields to try, in order, for the record's display name in the
-  // header. Full_Name/Last_Name/Company/Account_Name are standard-module
-  // fields (Leads, Contacts, etc) — custom modules usually won't have
-  // these and need their own field added here (often just "Name").
-  NAME_FIELDS: ["Full_Name", "Last_Name", "Company", "Account_Name", "Name"],
-
-  // How often to poll for new messages while the panel is open (ms).
   POLL_INTERVAL_MS: 6000,
 
-  // Your Apps Script /exec URL (same one used for the webhook and for
-  // External Hosting) — used ONLY for media uploads, since those need to
-  // send raw file bytes that ZOHO.CRM.CONNECTION.invoke isn't built for.
-  // Same URL for every client's widget, since Code.gs is one shared backend.
-  APPS_SCRIPT_EXEC_URL: "https://script.google.com/macros/s/AKfycbz_8z2B0aDQNXgGdJUTsfGi7VdjYB9_TNU0cr0gd2fH_75HwGDTHg_vTlpeFvRY5XqEtg/exec"
+  // Friendly names shown on the template cards. A template that isn't listed
+  // here still appears, with a name made from its WhatsApp name.
+  TEMPLATE_TITLES: {
+    "initial_msg1_zomoz": "Application received",
+    "contact_attempt_update": "We tried calling you",
+    "initial_closer_meeting1": "Meeting confirmed",
+    "initial_closer_meeting": "Meeting confirmed (older version)",
+    "presentation": "Franchise presentation",
+    "zomoz_term_sheet_details": "Ask for term sheet details",
+    "zomoz_investment_details_utility": "Investment details",
+    "zomoz_investment_breakup": "Investment breakup",
+    "zomoz_franchise_menu": "Menu",
+    "zomoz_monthly_sales_profit": "Monthly sales and profit",
+    "zomoz_foco_sample_pl": "FOCO sample P&L",
+    "zomoz_foco_sample_pl_excel": "FOCO sample P&L (Excel)",
+    "zomoz_enquiry_location_update_blr": "Bengaluru: locations available",
+    "zomoz_bangalore_last_3_locations": "Bengaluru: last 3 locations",
+    "retarget_location": "New locations in your city",
+    "retarget_general": "Still interested?",
+    "retarget_after_meeting": "Follow-up after meeting",
+    "retarget_contact_future": "You asked us to call later",
+    "last_5th_conatct_failed_all_cities3": "Couldn't reach you: all cities (latest)",
+    "last_5th_contact_failed_all_cities1": "Couldn't reach you: all cities (closing)",
+    "last_5th_contact_failed_all_cities": "Couldn't reach you: all cities (reply Interested)",
+    "last_5th_contact_failed_bombay": "Couldn't reach you: Mumbai (older version)",
+    "last_5th_contact_failed_mumbai": "Couldn't reach you: Mumbai",
+    "last_5th_contact_failed_chennai": "Couldn't reach you: Chennai",
+    "last_5th_contact_failed_bengaluru": "Couldn't reach you: Bengaluru",
+    "last_5th_contact_failed_pune": "Couldn't reach you: Pune",
+    "oriderasgnmsg_transactional": "Order: rider assigned",
+    "ordplacedmsg_transactional": "Order: payment received",
+    "deliveryrcptmsg_transactional": "Order: confirmed",
+    "digitalbill_1": "Order: digital bill"
+  }
 };
 
 /* =========================================================================
-   STATE
+   ICONS — drawn inside this file (no icon font, no image files, no emoji),
+   so they show the same on every phone, laptop and browser.
    ========================================================================= */
-var state = {
-  entity: null,        // "Leads" | "Contacts" | ...
-  recordId: null,
-  record: null,          // full record fetched via ZOHO.CRM.API.getRecord, used for the field-picker dropdown
-  replyTo: null,          // { id, preview } when composing a reply to a specific message
-  phone: null,          // normalized, digits only, no plus/spaces
-  conversationId: null,
-  accountId: null,       // Zernio's WhatsApp account id for this conversation
-  lastMessageAt: null,
-  pollTimer: null
+var ICONS = {
+  template:'<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M7 9h10M7 13h10M7 17h5"/>',
+  close:'<path d="M6 6l12 12M18 6L6 18"/>', back:'<path d="M19 12H5M11 6l-6 6 6 6"/>',
+  search:'<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>',
+  clip:'<path d="M20 11.5l-8.2 8.2a5.3 5.3 0 0 1-7.5-7.5l8.5-8.5a3.5 3.5 0 0 1 5 5l-8.5 8.500a1.8 1.8 0 0 1-2.5-2.500l7.7-7.7"/>',
+  send:'<path d="M4 12L20 4l-5 16-3.5-6.500z"/><path d="M11.5 13.500L20 4"/>',
+  mic:'<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
+  stop:'<rect x="7" y="7" width="10" height="10" rx="1.5" fill="currentColor"/>',
+  reply:'<path d="M10 7L5 12l5 5"/><path d="M5 12h9a5 5 0 0 1 5 5v1"/>',
+  smile:'<circle cx="12" cy="12" r="9"/><path d="M8.5 14.500a4.5 4.5 0 0 0 7 0M9 9.500h.01M15 9.500h.01"/>',
+  tick:'<path d="M5 13l4.5 4.500L19 7.5"/>', ticks:'<path d="M2 13l4.5 4.500L15 8M11 16l1.5 1.500L22 8"/>',
+  clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/>',
+  alert:'<circle cx="12" cy="12" r="9"/><path d="M12 7.500v5.500M12 16.500h.01"/>',
+  lock:'<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+  image:'<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="1.8"/><path d="M4 18l5.5-5 4 3.500L17 13l4 4"/>',
+  file:'<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/>',
+  play:'<path d="M8 5.500v13l11-6.500z" fill="currentColor"/>',
+  phone:'<path d="M6 3h3.500l1.8 5-2.3 1.500a11 11 0 0 0 5.5 5.500l1.5-2.3 5 1.800V18a3 3 0 0 1-3 3C10.5 21 3 13.5 3 6a3 3 0 0 1 3-3z"/>',
+  calendar:'<rect x="4" y="5" width="16" height="16" rx="3"/><path d="M4 10h16M8 3v4M16 3v4"/>',
+  wave:'<path d="M4 5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-9l-5 4v-4H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/><path d="M8 11h.01M12 11h.01M16 11h.01"/>',
+  retry:'<path d="M4 12a8 8 0 1 0 2.6-5.900L4 8.5"/><path d="M4 4v4.500h4.5"/>',
+  flag:'<path d="M5 21V4M5 5h13l-3 4.5 3 4.500H5"/>', box:'<path d="M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8"/>',
+  external:'<path d="M14 4h6v6M20 4l-9 9"/><path d="M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"/>',
+  download:'<path d="M12 4v11M7 11l5 5 5-5M5 20h14"/>', pin:'<path d="M12 21s7-6.3 7-11.500a7 7 0 0 0-14 0C5 14.7 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>'
 };
+function icon(n){ return '<svg class="i" viewBox="0 0 24 24" aria-hidden="true">' + (ICONS[n] || ICONS.file) + '</svg>'; }
+document.querySelectorAll("[data-i]").forEach(function(e){ e.outerHTML = icon(e.getAttribute("data-i")); });
 
+/* ========================================================================= STATE + HELPERS */
 var $ = function(id){ return document.getElementById(id); };
+var S = {
+  entity:null, recordId:null, record:null, phone:null, name:"",
+  convId:null, messages:[], cursor:null, sig:"", pending:[], replyTo:null,
+  windowOpen:false, templates:null, tplError:null, tab:"all", q:"", current:null, timer:null, loadSeq:0
+};
+function esc(s){ return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){ return "&#" + c.charCodeAt(0) + ";"; }); }
+function el(tag, cls, html){ var e = document.createElement(tag); if(cls) e.className = cls; if(html != null) e.innerHTML = html; return e; }
+function btn(cls, html, fn, label){ var b = el("button", cls, html); b.type = "button"; if(label){ b.title = label; b.setAttribute("aria-label", label); } b.addEventListener("click", fn); return b; }
+function store(k, v){ try{ if(v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); }catch(e){ return null; } }
+function msgTime(m){ return new Date(m.sentAt || m.createdAt || m.timestamp || 0); }
+function isOut(m){ return m.direction === "outgoing" || m.direction === "out"; }
+function textOf(m){ return m.message || m.text || ""; }
+function clock(d){ return d.toLocaleTimeString("en-IN", { hour:"numeric", minute:"2-digit", hour12:true }); }
+function dayLabel(d){
+  var t = new Date(), y = new Date(); y.setDate(t.getDate() - 1);
+  if(d.toDateString() === t.toDateString()) return "Today";
+  if(d.toDateString() === y.toDateString()) return "Yesterday";
+  return d.toLocaleDateString("en-IN", { day:"numeric", month:"short", year: d.getFullYear() === t.getFullYear() ? undefined : "numeric" });
+}
+var toastTimer;
+function toast(t){ $("toast").textContent = t; $("toast").hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(function(){ $("toast").hidden = true; }, 3500); }
+function setStatus(t, isErr){ var s = $("status"); s.hidden = !t; s.textContent = t || ""; s.className = isErr ? "err" : ""; }
 
-/* =========================================================================
-   PHONE NORMALIZATION
-   Zernio expects/returns phone numbers roughly in international format.
-   Zoho lead phone fields are freeform text, so this is a best-effort
-   normalization — adjust to match how your org actually enters numbers.
-   ========================================================================= */
+// WhatsApp-style formatting (*bold*, _italic_, ~strike~, ```code```) plus
+// tappable web links, emails and bare domains such as zomoz.dotpe.in.
+var LINK_RE = /([\w.+-]+@[\w-]+(?:\.[\w-]+)+)|((?:https?:\/\/|www\.)[^\s<>"]+|\b(?:[a-z0-9-]+\.)+(?:com|in|net|org|io|co|app|me|pe|gl|ly|link|shop|store|page|info|biz|dev|ai)\b(?:\/[^\s<>"]*)?)/gi;
+function rich(raw){
+  var links = [];
+  var t = String(raw || "").replace(/[\uE000\uE001]/g, "").replace(LINK_RE, function(m, mail){
+    var tail = "", x = /[.,;:!?)\]*_~'"]+$/.exec(m);
+    if(x){ tail = x[0]; m = m.slice(0, -tail.length); }
+    var href = mail ? "mailto:" + m : (/^https?:/i.test(m) ? m : "https://" + m);
+    links.push('<a href="' + esc(href) + '" target="_blank" rel="noopener noreferrer">' + esc(m) + '</a>');
+    return "\uE000" + (links.length - 1) + "\uE001" + tail;
+  });
+  return esc(t)
+    .replace(/```([\s\S]+?)```/g, "<code>$1</code>")
+    .replace(/(^|[^\w*])\*(\S(?:[^*\n]*\S)?)\*(?![\w*])/g, "$1<b>$2</b>")
+    .replace(/(^|[^\w])_(\S(?:[^_\n]*\S)?)_(?!\w)/g, "$1<i>$2</i>")
+    .replace(/(^|[^\w~])~(\S(?:[^~\n]*\S)?)~(?![\w~])/g, "$1<s>$2</s>")
+    .replace(/\uE000(\d+)\uE001/g, function(_, i){ return links[+i]; });
+}
+
 function normalizePhone(raw){
   if(!raw) return null;
-  var digits = String(raw).replace(/[^\d]/g, "");
-  // If it looks like a 10-digit local Indian number with no country code,
-  // assume +91. Change / remove this default for your own market.
-  if(digits.length === 10) digits = "91" + digits;
-  return digits;
+  var d = String(raw).replace(/\D/g, "").replace(/^0+/, "");
+  if(d.length === 10) d = "91" + d;
+  return d || null;
 }
 
 /* =========================================================================
-   ZERNIO CALLS — all routed through the Zoho Connection so the API key
-   never touches this file or the browser's network tab in plaintext.
+   ZERNIO — through the Zoho Connection, so the API key is never in this file.
+   Zoho reports "success" even when Zernio refused the call, so the reply body
+   is checked here; otherwise a failed send would look like it worked.
    ========================================================================= */
-function zernioRequest(path, method, params){
-  var httpMethod = method || "GET";
-  var req = {
-    url: CONFIG.ZERNIO_BASE_URL + path,
-    method: httpMethod,
-    // Zoho's Connection.invoke needs to be told where params go:
-    // 1 = query string (right for our GET calls), 2 = JSON body (right for POST).
-    param_type: (httpMethod === "GET" || httpMethod === "DELETE") ? 1 : 2
-  };
+function zernio(path, method, params){
+  var m = method || "GET";
+  var req = { url: CONFIG.ZERNIO_BASE_URL + path, method: m, param_type: (m === "GET" || m === "DELETE") ? 1 : 2 };
   if(params) req.parameters = params;
   return ZOHO.CRM.CONNECTION.invoke(CONFIG.ZOHO_CONNECTION_NAME, req).then(function(resp){
-    // Zoho wraps the third-party response; the raw body comes back nested
-    // under details.statusMessage (confirmed by direct console testing).
     var body = resp && resp.details ? resp.details.statusMessage : resp;
-    if(typeof body === "string"){
-      try{ body = JSON.parse(body); }catch(e){ /* leave as string */ }
+    if(typeof body === "string"){ try{ body = JSON.parse(body); }catch(e){} }
+    var bad = !body || typeof body !== "object" || body.error || body.success === false || body.status === "error";
+    if(bad){
+      var e = body && body.error, text = (e && (e.message || e)) || (body && body.message) || (typeof body === "string" && body) || (resp && resp.message) || "No reply from Zernio";
+      var err = new Error(typeof text === "string" ? text : JSON.stringify(text));
+      err.code = (body && (body.code || (e && e.code))) || ""; throw err;
     }
     return body;
   });
 }
+function getPage(id, cursor){
+  // Newest first. (Oldest first stops at message 100, which hid recent messages in long chats.)
+  var p = { accountId: CONFIG.ZERNIO_ACCOUNT_ID, sortOrder:"desc", limit:100 };
+  if(cursor) p.cursor = cursor;
+  return zernio("/inbox/conversations/" + encodeURIComponent(id) + "/messages", "GET", p);
+}
+function friendlyError(err){
+  var t = String((err && err.message) || err || "");
+  if(/24.?hour|131047|re-?engagement|outside.*window/i.test(t)) return "The 24-hour reply window has closed. Please send a template.";
+  if(/131026|undeliverable/i.test(t)) return "WhatsApp couldn't deliver to this number. It may not be on WhatsApp.";
+  if(/healthy ecosystem|131049/i.test(t)) return "WhatsApp held this back because the person has had too many marketing messages. Try again after a day or call them.";
+  if(/131050|opted.?out|stopped marketing/i.test(t)) return "This person has opted out of marketing messages.";
+  return t.length > 180 ? t.slice(0, 180) + "…" : t;
+}
 
-function findConversation(phone){
-  return zernioRequest("/inbox/conversations/search", "GET", {
-    query: phone,
-    platform: "whatsapp",
-    limit: 5
-  }).then(function(body){
-    var hits = (body && body.data) || [];
-    // Only ever accept a match belonging to THIS client's WhatsApp account —
-    // in a multi-client setup sharing one Zernio account, a search can
-    // return hits from other clients' numbers too, which must never surface
-    // here even if they'd otherwise look like a valid match.
-    var match = hits.find(function(h){
-      return h.conversation &&
-        String(h.conversation.id) &&
-        h.conversation.accountId === CONFIG.ZERNIO_ACCOUNT_ID;
+/* ========================================================================= LOADING THE CHAT */
+function boot(){
+  loadTemplates();
+  ZOHO.CRM.API.getRecord({ Entity:S.entity, RecordID:S.recordId, approved:"both" }).then(function(res){
+    var r = res && res.data && res.data[0];
+    if(!r) throw new Error("Record not found");
+    S.record = r;
+    S.name = String(CONFIG.NAME_FIELDS.map(function(f){ return r[f]; }).find(Boolean) || "Lead").trim();
+    var raw = CONFIG.PHONE_FIELDS.map(function(f){ return r[f]; }).find(Boolean);
+    S.phone = normalizePhone(raw);
+    $("lead-name").textContent = S.name;
+    $("avatar").textContent = S.name.split(/\s+/).slice(0,2).map(function(w){ return Array.from(w)[0] || ""; }).join("").toUpperCase();
+    var ref = r[CONFIG.REF_FIELD];
+    $("lead-sub").textContent = (S.phone ? "+" + S.phone.replace(/^91(\d{5})(\d{5})$/, "91 $1 $2") : "No phone number") + (ref ? "  ·  " + ref : "");
+    if(!S.phone){ showState("No phone number", "Add a mobile number to this lead to use WhatsApp."); return; }
+    return openChat();
+  }).catch(function(err){ console.error(err); showState("Couldn't open this lead", "Please refresh the page and try again."); });
+}
+function showState(title, text, retry){
+  S.sig = "";
+  var s = el("div", "state", "<b>" + esc(title) + "</b>" + esc(text));
+  if(retry){ s.appendChild(el("br")); var b = btn("primary", icon("retry") + "Try again", retry); b.style.marginTop = "14px"; s.appendChild(b); }
+  $("thread").innerHTML = ""; $("thread").appendChild(s);
+}
+// WhatsApp conversations can be opened directly by phone number.
+function openChat(){
+  return getPage(S.phone).then(function(b){ S.convId = S.phone; return b; }, function(err){
+    if(!/not.?found|404|no conversation|does not exist/i.test(err.message + err.code)) console.warn("Direct open failed, searching:", err);
+    return zernio("/inbox/conversations/search", "GET", { query:S.phone, platform:"whatsapp", accountId:CONFIG.ZERNIO_ACCOUNT_ID, limit:10 }).then(function(b){
+      var hit = (b.data || []).map(function(h){ return h.conversation || h; }).find(function(c){
+        return c.accountId === CONFIG.ZERNIO_ACCOUNT_ID && (!c.participantUsername || c.participantUsername.replace(/\D/g,"") === S.phone || String(c.id) === S.phone);
+      });
+      if(!hit) return null;
+      S.convId = hit.id; return getPage(hit.id);
     });
-    return match ? match.conversation : null;
-  });
-}
-
-function fetchMessages(conversationId, accountId){
-  return zernioRequest("/inbox/conversations/" + conversationId + "/messages", "GET", {
-    accountId: accountId
-  }).then(function(body){ return (body && body.messages) || []; });
-}
-
-function sendReaction(messageId, emoji){
-  return zernioRequest(
-    "/inbox/conversations/" + state.conversationId + "/messages/" + messageId + "/reactions",
-    "POST",
-    { accountId: CONFIG.ZERNIO_ACCOUNT_ID, emoji: emoji }
-  );
-}
-
-function removeReaction(messageId){
-  return zernioRequest(
-    "/inbox/conversations/" + state.conversationId + "/messages/" + messageId + "/reactions",
-    "DELETE",
-    { accountId: CONFIG.ZERNIO_ACCOUNT_ID }
-  );
-}
-
-function sendMessage(conversationId, accountId, text, attachment, replyTo){
-  var params = { accountId: accountId, message: text || "" };
-  if(attachment){
-    params.attachmentUrl = attachment.url;
-    params.attachmentType = attachment.type;
-  }
-  if(replyTo){
-    params.replyTo = replyTo;
-  }
-  return zernioRequest("/inbox/conversations/" + conversationId + "/messages", "POST", params);
-}
-
-// Uploads bypass ZOHO.CRM.CONNECTION.invoke entirely (that's built for
-// JSON/query parameters, not file bytes) and go straight to the Apps
-// Script backend instead, which relays them to Zernio using its own
-// server-side copy of the API key. Content-Type is deliberately
-// text/plain, not application/json — Apps Script Web Apps can't handle
-// the CORS preflight a real application/json POST would trigger, but the
-// body is still valid JSON underneath; doPost already parses it that way.
-function uploadMedia(file){
-  return new Promise(function(resolve, reject){
-    var reader = new FileReader();
-    reader.onerror = function(){ reject(new Error("Couldn't read the file")); };
-    reader.onload = function(){
-      var base64 = reader.result.split(",")[1]; // strip the data:mime;base64, prefix
-      fetch(CONFIG.APPS_SCRIPT_EXEC_URL + "?action=uploadMedia", {
-        method: "POST",
-        headers: { "Content-Type": "text/plain;charset=utf-8" },
-        body: JSON.stringify({ fileBase64: base64, mimeType: file.type, filename: file.name || "recording" })
-      })
-        .then(function(res){ return res.json(); })
-        .then(function(json){
-          if(json.zernioStatus !== 200 && json.zernioStatus !== 201){
-            return reject(new Error("Upload failed: " + JSON.stringify(json.zernioBody)));
-          }
-          // Response shape from Zernio's own upload endpoint hasn't been
-          // exercised in production yet — checking a couple of likely
-          // field names rather than assuming one, and surfacing the raw
-          // body in the error if neither matches so it's debuggable
-          // instead of silently failing.
-          var url = json.zernioBody && (json.zernioBody.publicUrl || json.zernioBody.url);
-          if(!url) return reject(new Error("No URL in upload response: " + JSON.stringify(json.zernioBody)));
-          resolve(url);
-        })
-        .catch(reject);
-    };
-    reader.readAsDataURL(file);
-  });
-}
-
-function attachmentTypeFor(mimeType){
-  if(mimeType.indexOf("image/") === 0) return "image";
-  if(mimeType.indexOf("video/") === 0) return "video";
-  if(mimeType.indexOf("audio/") === 0) return "audio";
-  return "document";
-}
-
-// Inbound media (from the customer) comes back from Zernio as a relative,
-// authenticated path — can't go straight in an <img src>, since the
-// browser has no way to attach the Bearer token that path needs. The
-// attachment link points directly at the Apps Script fetchMedia endpoint
-// instead, which does the authenticated fetch server-side. Outbound media
-// (things we sent) is already a plain public URL and skips this entirely.
-
-function sendTemplateStart(phone, accountId, templateName, templateLanguage, params){
-  return zernioRequest("/inbox/conversations", "POST", {
-    accountId: accountId,
-    participantId: phone,
-    platform: "whatsapp",
-    templateName: templateName,
-    templateLanguage: templateLanguage,
-    templateParams: params
-  });
-}
-
-function fetchTemplates(){
-  return zernioRequest("/whatsapp/templates", "GET", { accountId: CONFIG.ZERNIO_ACCOUNT_ID })
-    .then(function(body){
-      var all = (body && body.templates) || [];
-      // Only approved templates are actually sendable — PENDING/REJECTED
-      // ones would just fail, so no point offering them.
-      return all.filter(function(t){ return t.status === "APPROVED"; });
-    });
-}
-
-/* =========================================================================
-   RENDERING
-   ========================================================================= */
-function fmtTime(ts){
-  try{
-    var d = new Date(ts);
-    return d.toLocaleTimeString([], {hour:"2-digit", minute:"2-digit"});
-  }catch(e){ return ""; }
-}
-
-// Only shows on our own sent messages (WhatsApp doesn't show delivery
-// ticks on the customer's messages, only on the business's). "failed" is
-// already covered by the separate "· failed" text, so skipped here to
-// avoid showing both. The exact status string for "sent but not yet
-// delivered" hasn't come up in a real payload we've seen — only
-// "delivered", "read", and "failed" have — so anything else falls back
-// to a single tick, matching WhatsApp's own convention for that state.
-function tickMarkFor(m, dir){
-  if(dir !== "out") return null;
-  if(m.deliveryStatus === "failed") return null;
-  var span = document.createElement("span");
-  span.className = "ticks " + (m.deliveryStatus === "read" ? "read" : m.deliveryStatus === "delivered" ? "delivered" : "sent");
-  span.textContent = (m.deliveryStatus === "read" || m.deliveryStatus === "delivered") ? "✓✓" : "✓";
-  return span;
-}
-
-function labelFor(type){
-  if(type === "image") return "🖼 Open image";
-  if(type === "video") return "🎬 Open video";
-  if(type === "audio") return "🔊 Open audio";
-  return "📄 Open document";
-}
-
-function copyAttachmentLink(url, btn){
-  var original = btn.textContent;
-  function showCopied(){
-    btn.textContent = "✓";
-    setTimeout(function(){ btn.textContent = original; }, 1500);
-  }
-  if(navigator.clipboard && navigator.clipboard.writeText){
-    navigator.clipboard.writeText(url).then(showCopied).catch(function(){
-      // Some embedded WebViews block the Clipboard API outright — fall
-      // back to a native prompt() dialog, whose text field can still be
-      // long-pressed and copied manually even where scripted clipboard
-      // access is blocked.
-      prompt("Copy this link and paste it into your phone's browser:", url);
-    });
-  } else {
-    prompt("Copy this link and paste it into your phone's browser:", url);
-  }
-}
-
-function renderAttachmentInto(container, attachment){
-  var isAbsolute = /^https?:\/\//.test(attachment.url || "");
-  var href = isAbsolute
-    ? attachment.url
-    : CONFIG.APPS_SCRIPT_EXEC_URL + "?action=fetchMedia&path=" + encodeURIComponent(attachment.url);
-
-  var box = document.createElement("div");
-  box.className = "attachment-box";
-
-  var link = document.createElement("a");
-  link.href = href;
-  link.target = "_blank";
-  link.rel = "noopener";
-  link.className = "attachment-file-link";
-  link.textContent = labelFor(attachment.type);
-  box.appendChild(link);
-
-  // Tapping this link fails inside some embedded app WebViews (Google
-  // blocks its own domains from loading inside them, as a phishing
-  // protection — nothing wrong on our end). Copy-and-paste into a real
-  // browser sidesteps that entirely, since it's no longer an in-app
-  // navigation once pasted somewhere else.
-  var copyBtn = document.createElement("button");
-  copyBtn.type = "button";
-  copyBtn.className = "attachment-copy-btn";
-  copyBtn.textContent = "📋";
-  copyBtn.title = "Copy link — use this if tapping doesn't open it";
-  copyBtn.addEventListener("click", function(e){
-    e.preventDefault();
-    copyAttachmentLink(href, copyBtn);
-  });
-  box.appendChild(copyBtn);
-
-  container.appendChild(box);
-}
-
-var QUICK_REACTIONS = ["👍", "❤️", "😂", "😮", "😢", "🙏"];
-
-function toggleReactionPicker(bubbleEl, message){
-  var existing = bubbleEl.querySelector(".reaction-picker");
-  if(existing){ existing.remove(); return; }
-
-  var picker = document.createElement("div");
-  picker.className = "reaction-picker";
-  var myReaction = (message.reactions || []).find(function(r){ return r.fromMe; });
-
-  QUICK_REACTIONS.forEach(function(emoji){
-    var btn = document.createElement("button");
-    btn.type = "button";
-    btn.textContent = emoji;
-    if(myReaction && myReaction.emoji === emoji) btn.classList.add("active");
-    btn.addEventListener("click", function(){
-      picker.remove();
-      var action = (myReaction && myReaction.emoji === emoji)
-        ? removeReaction(message.id)
-        : sendReaction(message.id, emoji);
-      action.then(refreshMessages).catch(function(err){ console.error(err); });
-    });
-    picker.appendChild(btn);
-  });
-  bubbleEl.appendChild(picker);
-}
-
-// Short one-line summary of a message, used both for the reply banner and
-// for rendering a quoted-reply strip on messages that reference another.
-function previewFor(message){
-  if(!message) return "a message";
-  var text = message.text || message.message;
-  if(text) return text.length > 60 ? text.slice(0, 60) + "…" : text;
-  if(message.attachments && message.attachments.length) return labelFor(message.attachments[0].type);
-  return "a message";
-}
-
-function startReplyTo(message){
-  state.replyTo = { id: message.id, preview: previewFor(message) };
-  $("reply-banner-text").textContent = "Replying to: " + state.replyTo.preview;
-  $("reply-banner").style.display = "flex";
-  $("msg-box").focus();
-}
-
-function renderThread(messages){
-  var thread = $("thread");
-  thread.innerHTML = "";
-  if(!messages.length){
-    $("loading").style.display = "none";
-    $("empty").style.display = "block";
-    $("empty").textContent = "No messages yet.";
-    return;
-  }
-  $("loading").style.display = "none";
-  $("empty").style.display = "none";
-
-  var byId = {};
-  messages.forEach(function(m){ byId[m.id] = m; });
-
-  var lastDay = null;
-  messages
-    .slice()
-    .sort(function(a,b){ return new Date(a.timestamp || a.createdAt) - new Date(b.timestamp || b.createdAt); })
-    .forEach(function(m){
-      var ts = m.timestamp || m.createdAt;
-      var day = ts ? new Date(ts).toDateString() : "";
-      if(day && day !== lastDay){
-        var sep = document.createElement("div");
-        sep.className = "day-sep";
-        sep.textContent = day;
-        thread.appendChild(sep);
-        lastDay = day;
-      }
-      var b = document.createElement("div");
-      var dir = m.direction === "outgoing" || m.direction === "out" ? "out" : "in";
-      b.className = "bubble " + dir + (m.deliveryStatus === "failed" ? " failed" : "");
-      b.style.position = "relative";
-
-      var quotedId = m.metadata && m.metadata.quotedMessageId;
-      if(quotedId){
-        var quoteEl = document.createElement("div");
-        quoteEl.className = "quoted-reply";
-        quoteEl.textContent = previewFor(byId[quotedId]);
-        b.appendChild(quoteEl);
-      }
-
-      if(m.attachments && m.attachments.length){
-        renderAttachmentInto(b, m.attachments[0]);
-      }
-      var text = m.text || m.message || "";
-      if(text){
-        var textEl = document.createElement("div");
-        textEl.className = "bubble-text";
-        textEl.textContent = text;
-        b.appendChild(textEl);
-      }
-      var meta = document.createElement("span");
-      meta.className = "meta";
-      meta.textContent = fmtTime(ts) + (m.deliveryStatus === "failed" ? " · failed" : "");
-      var ticks = tickMarkFor(m, dir);
-      if(ticks) meta.appendChild(ticks);
-      b.appendChild(meta);
-
-      var replyBtn = document.createElement("button");
-      replyBtn.type = "button";
-      replyBtn.className = "reply-trigger";
-      replyBtn.textContent = "↩️";
-      replyBtn.title = "Reply";
-      replyBtn.addEventListener("click", function(){ startReplyTo(m); });
-      b.appendChild(replyBtn);
-
-      var reactBtn = document.createElement("button");
-      reactBtn.type = "button";
-      reactBtn.className = "react-trigger";
-      reactBtn.textContent = "🙂";
-      reactBtn.title = "React";
-      reactBtn.addEventListener("click", function(){ toggleReactionPicker(b, m); });
-      b.appendChild(reactBtn);
-
-      if(m.reactions && m.reactions.length){
-        var badge = document.createElement("div");
-        badge.className = "reaction-badge";
-        badge.textContent = m.reactions.map(function(r){ return r.emoji; }).join(" ");
-        b.appendChild(badge);
-      }
-
-      thread.appendChild(b);
-    });
-
-  thread.scrollTop = thread.scrollHeight;
-}
-
-function showComposer(show){
-  $("composer").style.display = show ? "flex" : "none";
-  $("window-note").style.display = show ? "block" : "none";
-  if(show){
-    // Conversation exists — composer is the default view, but the template
-    // option stays one click away rather than disappearing entirely, since
-    // the conversation may be outside the 24-hour window even though it
-    // exists (free text would fail in that case, template wouldn't).
-    $("cold-start").style.display = "none";
-    $("template-toggle").style.display = "block";
-    $("template-toggle-btn").textContent = "Send a template message";
-    $("cold-start-text").textContent =
-      "If it's been a while since they last replied, WhatsApp may require a template instead of a plain message.";
-  } else {
-    // No conversation at all yet — template is the only option, so show it
-    // directly and there's no need for the separate toggle link.
-    $("cold-start").style.display = "block";
-    $("template-toggle").style.display = "none";
-    $("cold-start-text").textContent =
-      "No WhatsApp conversation with this number yet. WhatsApp requires an approved template to start one.";
-  }
-}
-
-/* =========================================================================
-   MAIN FLOW
-   ========================================================================= */
-function delay(ms){
-  return new Promise(function(resolve){ setTimeout(resolve, ms); });
-}
-
-// Right after sending a template to start a new conversation, Zernio may
-// not have finished indexing it yet — a single immediate search can come
-// back empty even though the send genuinely succeeded. Retry a few times
-// with short pauses before giving up, rather than the composer just
-// silently never opening until the customer happens to reply later.
-function findConversationWithRetry(phone, attemptsLeft){
-  attemptsLeft = attemptsLeft == null ? 5 : attemptsLeft;
-  return findConversation(phone).then(function(conv){
-    if(conv || attemptsLeft <= 1) return conv;
-    return delay(1500).then(function(){ return findConversationWithRetry(phone, attemptsLeft - 1); });
-  });
-}
-
-function loadConversationForPhone(phone, useRetry){
-  $("loading").style.display = "block";
-  $("error").style.display = "none";
-  var lookup = useRetry ? findConversationWithRetry(phone) : findConversation(phone);
-  return lookup.then(function(conv){
-    if(!conv){
-      state.conversationId = null;
-      $("loading").style.display = "none";
-      showComposer(false);
-      return;
-    }
-    state.conversationId = conv.id;
-    state.accountId = conv.accountId;
-    $("status-dot").classList.add("live");
-    return refreshMessages().then(function(){ showComposer(true); });
+  }).then(function(b){
+    if(!b || !(b.messages || []).length){ S.convId = null; S.messages = []; renderAll(); startPolling(); return; }
+    S.messages = []; merge(b.messages);
+    S.cursor = b.pagination && b.pagination.hasMore ? b.pagination.nextCursor : null;
+    renderAll(true); startPolling();
+    return loadHistory(3);
   }).catch(function(err){
     console.error(err);
-    $("loading").style.display = "none";
-    $("error").style.display = "block";
-    $("error").textContent = "Couldn't load WhatsApp conversation. Check the Zernio connection.";
+    showState("Couldn't load WhatsApp", friendlyError(err), function(){ showState("Loading…", ""); openChat(); });
   });
 }
-
-// WhatsApp's 24-hour free-reply window resets specifically on the
-// customer's last INCOMING message — not on whatever the last message of
-// either direction happened to be — so this looks for that specifically
-// rather than just using the conversation's general "last activity" time.
-function updateWindowNote(messages){
-  var lastIncoming = messages
-    .filter(function(m){ return m.direction === "incoming" || m.direction === "in"; })
-    .sort(function(a, b){ return new Date(b.timestamp || b.createdAt) - new Date(a.timestamp || a.createdAt); })[0];
-
-  var note = $("window-note");
-  if(!lastIncoming){
-    note.textContent = "";
-    return;
-  }
-  var last = new Date(lastIncoming.timestamp || lastIncoming.createdAt);
-  var hrsRemaining = 24 - (Date.now() - last.getTime()) / 3600000;
-
-  note.classList.remove("ok", "soon", "closed");
-  if(hrsRemaining <= 0){
-    note.textContent = "🔴 Reply window closed — send a template, not a plain message";
-    note.classList.add("closed");
-  }else if(hrsRemaining <= 2){
-    var mins = Math.round(hrsRemaining * 60);
-    note.textContent = "🟠 Reply window: " + mins + " min left — reply soon or use a template";
-    note.classList.add("soon");
-  }else{
-    note.textContent = "🟢 Reply window: " + hrsRemaining.toFixed(1) + " hrs left";
-    note.classList.add("ok");
-  }
+function merge(list){
+  var by = {}; S.messages.concat(list || []).forEach(function(m){ by[m.id] = m; });
+  S.messages = Object.keys(by).map(function(k){ return by[k]; }).sort(function(a,b){ return msgTime(a) - msgTime(b); });
 }
-
-function refreshMessages(){
-  if(!state.conversationId) return Promise.resolve();
-  return fetchMessages(state.conversationId, CONFIG.ZERNIO_ACCOUNT_ID).then(function(messages){
-    renderThread(messages);
-    updateWindowNote(messages);
+// Reads a few older pages in the background so the Sent / Not sent list covers the whole chat.
+function loadHistory(pages){
+  if(!S.cursor || pages <= 0) return Promise.resolve();
+  return getPage(S.convId, S.cursor).then(function(b){
+    merge(b.messages); S.cursor = b.pagination && b.pagination.hasMore ? b.pagination.nextCursor : null;
+    renderAll(); return loadHistory(pages - 1);
+  }).catch(function(e){ console.warn("Older messages:", e); });
+}
+function refresh(){
+  if(!S.phone) return Promise.resolve();
+  var seq = ++S.loadSeq;
+  return getPage(S.convId || S.phone).then(function(b){
+    if(seq !== S.loadSeq) return;
+    if((b.messages || []).length){ if(!S.convId) S.convId = S.phone; merge(b.messages); renderAll(); }
   });
 }
-
 function startPolling(){
-  if(state.pollTimer) clearInterval(state.pollTimer);
-  state.pollTimer = setInterval(function(){
-    if(document.hidden) return;
-    refreshMessages();
-  }, CONFIG.POLL_INTERVAL_MS);
+  clearInterval(S.timer);
+  S.timer = setInterval(function(){ if(!document.hidden) refresh().catch(function(e){ if(S.convId) console.warn(e); }); }, CONFIG.POLL_INTERVAL_MS);
 }
 
-function initRecord(){
-  // Fired from inside PageLoad, so the SDK is definitely ready here —
-  // unlike a bare top-level call, which would race ZOHO.embeddedApp.init().
-  fetchTemplates()
-    .then(populateTemplateDropdown)
-    .catch(function(err){
-      console.error(err);
-      $("tpl-select").innerHTML = '<option value="">Couldn\'t load templates</option>';
-    });
-
-  ZOHO.CRM.API.getRecord({ Entity: state.entity, RecordID: state.recordId, approved: "both" })
-    .then(function(res){
-      var record = res.data && res.data[0];
-      if(!record){ throw new Error("Record not found"); }
-      state.record = record;
-      var name = CONFIG.NAME_FIELDS.map(function(f){ return record[f]; }).find(function(v){ return v; }) || "Lead";
-      $("lead-name").textContent = name;
-
-      var rawPhone = null;
-      CONFIG.PHONE_FIELDS.some(function(f){
-        if(record[f]){ rawPhone = record[f]; return true; }
-        return false;
-      });
-      var phone = normalizePhone(rawPhone);
-      state.phone = phone;
-      $("lead-number").textContent = rawPhone ? ("+" + phone) : "No phone number on this record";
-
-      if(!phone){
-        $("loading").style.display = "none";
-        $("empty").style.display = "block";
-        $("empty").textContent = "Add a phone number to this record to see WhatsApp messages.";
-        return;
-      }
-      return loadConversationForPhone(phone).then(startPolling);
-    })
-    .catch(function(err){
-      console.error(err);
-      $("loading").style.display = "none";
-      $("error").style.display = "block";
-      $("error").textContent = "Couldn't load this record.";
-    });
+/* ========================================================================= RENDERING THE CHAT */
+function renderAll(toBottom){
+  renderWindow(); renderThread(toBottom);
+  if(S.templates && !S.current) renderTemplates();
+}
+function renderWindow(){
+  var last = S.messages.filter(function(m){ return !isOut(m); }).pop();
+  var hrs = last ? 24 - (Date.now() - msgTime(last)) / 36e5 : -1;
+  S.windowOpen = hrs > 0;
+  var w = $("window"); w.hidden = !S.messages.length;
+  w.className = hrs <= 0 ? "closed" : hrs <= 2 ? "soon" : "";
+  var left = hrs >= 1 ? Math.floor(hrs) + "h " + Math.floor(hrs % 1 * 60) + "m" : Math.max(1, Math.round(hrs * 60)) + " min";
+  w.innerHTML = hrs > 0 ? icon("clock") + "<span>You can reply freely for " + left + "</span>"
+    : icon("lock") + "<span>" + (last ? "Reply window closed. Send a template to restart the chat." : "Customer hasn't replied yet. Only templates can be sent.") + "</span>";
+  $("bottom").hidden = false;
+  $("composer").hidden = !S.windowOpen && !recorder;
+  $("closed-bar").hidden = S.windowOpen;
+  $("closed-text").textContent = !S.messages.length ? "WhatsApp needs an approved template to start a chat." : "WhatsApp only allows normal messages within 24 hours of the customer's last message.";
+  if(!S.windowOpen) cancelReply();
 }
 
-/* =========================================================================
-   EVENTS
-   ========================================================================= */
-$("attach-btn").addEventListener("click", function(){
-  $("file-input").click();
-});
-
-function uploadAndSendAttachment(file, uploadingLabel){
-  if(!file || !state.conversationId) return;
-  var status = $("upload-status");
-  status.style.display = "block";
-  status.textContent = uploadingLabel;
-  $("attach-btn").disabled = true;
-  $("record-btn").disabled = true;
-
-  return uploadMedia(file)
-    .then(function(url){
-      status.textContent = "Sending…";
-      return sendMessage(state.conversationId, CONFIG.ZERNIO_ACCOUNT_ID, "", {
-        url: url,
-        type: attachmentTypeFor(file.type)
-      });
-    })
-    .then(function(){
-      status.style.display = "none";
-      return refreshMessages();
-    })
-    .catch(function(err){
-      console.error(err);
-      status.textContent = "Couldn't send — " + err.message;
-    })
-    .finally(function(){
-      $("attach-btn").disabled = false;
-      $("record-btn").disabled = false;
-    });
-}
-
-$("file-input").addEventListener("change", function(){
-  var file = this.files[0];
-  this.value = ""; // reset so selecting the same file twice still fires 'change'
-  uploadAndSendAttachment(file, "Uploading " + file.name + "…");
-});
-
-/* =========================================================================
-   VOICE RECORDING
-   Sends as a plain audio attachment — not a native WhatsApp voice-note
-   bubble, which specifically requires an OGG/Opus file. Browsers'
-   MediaRecorder doesn't produce that container directly (real conversion
-   would be needed, not just a rename), so this is the simpler version:
-   record → upload → send, same pipeline as any other file. It'll show up
-   as a normal playable audio attachment on WhatsApp.
-   ========================================================================= */
-var mediaRecorder = null;
-var recordedChunks = [];
-var recordingTimerInterval = null;
-var recordingStartedAt = null;
-
-function startRecording(){
-  navigator.mediaDevices.getUserMedia({ audio: true }).then(function(stream){
-    recordedChunks = [];
-    var options = {};
-    if(window.MediaRecorder && MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported("audio/webm;codecs=opus")){
-      options.mimeType = "audio/webm;codecs=opus";
+function nearBottom(){ var t = $("thread"); return t.scrollHeight - t.scrollTop - t.clientHeight < 120; }
+function renderThread(toBottom){
+  var all = S.messages.concat(S.pending);
+  var sig = (S.cursor ? "+" : "") + (S.templates ? "t" : "") + all.map(function(m){
+    return m.id + m.deliveryStatus + (m.reactions || []).map(function(r){ return r.emoji; }).join("") + textOf(m).length;
+  }).join("|");
+  if(sig === S.sig) return;
+  var t = $("thread"), stick = toBottom || !S.sig || nearBottom(), fromEnd = t.scrollHeight - t.scrollTop;
+  S.sig = sig; t.innerHTML = "";
+  if(!all.length){ t.appendChild(el("div", "state", "<b>No messages yet</b>Send a template to start the WhatsApp chat with " + esc(S.name) + ".")); return; }
+  if(S.cursor){ var o = btn("", "Show older messages", function(){ o.disabled = true; o.textContent = "Loading…"; loadHistory(1); }); o.id = "older"; t.appendChild(o); }
+  var byId = {}; all.forEach(function(m){ byId[m.id] = m; });
+  var day = "", prev = null;
+  for(var i = 0; i < all.length; i++){
+    var m = all[i], d = msgTime(m), key = d.toDateString();
+    if(key !== day){ t.appendChild(el("div", "day", esc(dayLabel(d)))); day = key; prev = null; }
+    if(m.metadata && m.metadata.unsupported){           // group runs of these into one line
+      var n = 1;
+      while(all[i+1] && all[i+1].metadata && all[i+1].metadata.unsupported && msgTime(all[i+1]).toDateString() === key){ i++; n++; }
+      t.appendChild(el("div", "sys", (n === 1 ? "1 message" : n + " messages") + " from the customer can't be shown here (WhatsApp doesn't share this type). Check the phone if it matters."));
+      prev = null; continue;
     }
-    mediaRecorder = new MediaRecorder(stream, options);
+    t.appendChild(renderMessage(m, byId, prev !== isOut(m))); prev = isOut(m);
+  }
+  t.scrollTop = stick ? t.scrollHeight : t.scrollHeight - fromEnd;
+}
+function preview(m){
+  if(!m) return "Earlier message";
+  var a = m.attachments && m.attachments[0];
+  return textOf(m) || (a ? (a.name || { image:"Photo", video:"Video", audio:"Voice message", sticker:"Sticker" }[a.type] || "Document") : "Message");
+}
+function renderMessage(m, byId, first){
+  var out = isOut(m), md = m.metadata || {}, row = el("div", "msg " + (out ? "out" : "in") + (first ? " first" : ""));
+  var b = el("div", "bubble"); b.dataset.id = m.id;
+  if(md.templateName) b.appendChild(el("div", "tag", icon("template") + esc(titleOf(md.templateName))));
+  if(md.forwarded) b.appendChild(el("div", "fwd", "Forwarded"));
+  if(md.quotedMessageId){
+    var q = byId[md.quotedMessageId];
+    b.appendChild(btn("quote", "<b>" + (q ? (isOut(q) ? "You" : esc(S.name)) : "Reply") + "</b><span>" + esc(preview(q)) + "</span>", function(){
+      var tgt = q && document.querySelector('.bubble[data-id="' + CSS.escape(q.id) + '"]');
+      if(tgt){ tgt.scrollIntoView({ block:"center", behavior:"smooth" }); tgt.classList.remove("flash"); void tgt.offsetWidth; tgt.classList.add("flash"); }
+    }));
+  }
+  (m.attachments || []).forEach(function(a){ b.appendChild(renderAttachment(a, m)); });
+  var tpl = md.templateName && findTemplate(md.templateName, md.templateLanguage);
+  if(md.templateHeader && !(m.attachments || []).length){ var h = templateHeader(tpl); if(h) b.appendChild(h); }
+  var txt = textOf(m), loc = md.location || m.location;
+  if(/^\[Template: .+\]$/.test(txt) && tpl) txt = bodyOf(tpl).text.replace(/\{\{1\}\}/, S.name).replace(/\{\{[^}]+\}\}/g, "…");
+  if(/^\[(image|file|video|audio|sticker|document)\]$/.test(txt) && (m.attachments || []).length) txt = "";
+  if(txt) b.appendChild(el("div", "text", rich(txt)));
+  if(loc && loc.latitude != null) b.appendChild(el("div", "text", '<a target="_blank" rel="noopener" href="https://maps.google.com/?q=' + (+loc.latitude) + "," + (+loc.longitude) + '">Open location in Google Maps</a>'));
+  else if(!txt && !(m.attachments || []).length && !md.templateHeader) b.appendChild(el("div", "fwd", "This message can't be shown here"));
+  if(md.templateFooter) b.appendChild(el("div", "foot", esc(md.templateFooter)));
+  if(md.templateButtons && md.templateButtons.length) b.appendChild(el("div", "qr", md.templateButtons.map(function(x){ return "<span>" + esc(x.text) + "</span>"; }).join("")));
+  var st = m.deliveryStatus, meta = el("div", "meta", "<span>" + clock(msgTime(m)) + "</span>");
+  if(out && st !== "failed") meta.innerHTML += st === "pending" ? icon("clock") : '<span title="' + (st === "read" ? "Read" : st === "delivered" ? "Delivered" : "Sent") + '"' + (st === "read" || st === "played" ? ' class="read"' : "") + ">" + icon(st === "read" || st === "played" || st === "delivered" ? "ticks" : "tick") + "</span>";
+  b.appendChild(meta);
+  if(st === "failed"){ var de = m.deliveryError || {}; b.appendChild(el("div", "fail", icon("alert") + "<span><b>Not delivered.</b> " + esc(friendlyError([de.code, de.message || de.title].filter(Boolean).join(" ")) || "") + "</span>")); }
+  if(m.reactions && m.reactions.length){ b.appendChild(el("div", "reacts", esc(m.reactions.map(function(r){ return r.emoji; }).join(" ")))); row.classList.add("reacted"); }
+  row.appendChild(b);
+  if(S.windowOpen && st !== "pending" && st !== "failed"){
+    var acts = el("div", "acts");
+    acts.appendChild(btn("", icon("reply"), function(){ startReply(m); }, "Reply"));
+    acts.appendChild(btn("", icon("smile"), function(e){ openPicker(e.currentTarget, m); }, "React"));
+    row.appendChild(acts);
+  }
+  return row;
+}
 
-    mediaRecorder.addEventListener("dataavailable", function(e){
-      if(e.data && e.data.size > 0) recordedChunks.push(e.data);
+/* ---- reactions + replies ---- */
+function closePicker(){ var p = document.querySelector(".picker"); if(p) p.remove(); }
+function openPicker(anchor, m){
+  var had = document.querySelector(".picker"); closePicker(); if(had && had._for === m.id) return;
+  var p = el("div", "picker"), mine = (m.reactions || []).find(function(r){ return r.fromMe; }); p._for = m.id;
+  ["\uD83D\uDC4D","\u2764\uFE0F","\uD83D\uDE02","\uD83D\uDE2E","\uD83D\uDE22","\uD83D\uDE4F"].forEach(function(e){
+    var on = mine && mine.emoji === e;
+    p.appendChild(btn(on ? "on" : "", e, function(){
+      closePicker();
+      var path = "/inbox/conversations/" + encodeURIComponent(S.convId) + "/messages/" + encodeURIComponent(m.id) + "/reactions";
+      (on ? zernio(path, "DELETE", { accountId:CONFIG.ZERNIO_ACCOUNT_ID }) : zernio(path, "POST", { accountId:CONFIG.ZERNIO_ACCOUNT_ID, emoji:e }))
+        .then(refresh).catch(function(err){ toast("Couldn't react: " + friendlyError(err)); });
+    }));
+  });
+  $("chat").appendChild(p);
+  var a = anchor.getBoundingClientRect(), c = $("chat").getBoundingClientRect();
+  p.style.left = Math.max(6, Math.min(a.left - c.left - p.offsetWidth / 2, c.width - p.offsetWidth - 6)) + "px";
+  p.style.top = Math.max(4, a.top - c.top - p.offsetHeight - 4) + "px";
+}
+document.addEventListener("click", function(e){ if(!e.target.closest(".picker") && !e.target.closest(".acts")) closePicker(); });
+$("thread").addEventListener("scroll", closePicker);
+function startReply(m){ S.replyTo = m.id; $("reply-text").textContent = preview(m); $("reply-bar").hidden = false; $("box").focus(); }
+function cancelReply(){ S.replyTo = null; $("reply-bar").hidden = true; }
+$("reply-cancel").addEventListener("click", cancelReply);
+
+/* =========================================================================
+   FILES. Customer files need a login that a browser link can't carry, so
+   Code.gs fetches them and hands the contents back; they open here, inside
+   the widget, instead of in a Google page that many browsers block.
+   ========================================================================= */
+var mediaCache = {}, queue = [], running = 0;
+function pump(){
+  while(running < 3 && queue.length){ running++; queue.shift()().then(done, done); }
+  function done(){ running--; pump(); }
+}
+function relay(body){
+  return fetch(CONFIG.APPS_SCRIPT_EXEC_URL + "?action=" + body.action, { method:"POST", headers:{ "Content-Type":"text/plain;charset=utf-8" }, body:JSON.stringify(body) })
+    .then(function(r){ return r.json(); });
+}
+// Backup route for networks/browsers where the normal request is blocked.
+function jsonp(path){
+  return new Promise(function(ok, no){
+    var cb = "waCb" + Date.now() + Math.floor(Math.random() * 1e6), s = document.createElement("script"), t = setTimeout(function(){ fin(); no(new Error("Timed out")); }, 60000);
+    function fin(){ clearTimeout(t); s.remove(); window[cb] = function(){}; }
+    window[cb] = function(d){ fin(); ok(d); };
+    s.onerror = function(){ fin(); no(new Error("Couldn't reach the file server")); };
+    s.src = CONFIG.APPS_SCRIPT_EXEC_URL + "?action=mediaData&callback=" + cb + "&path=" + encodeURIComponent(path);
+    document.head.appendChild(s);
+  });
+}
+function getMedia(a){
+  var k = a.url;
+  if(!mediaCache[k]) mediaCache[k] = new Promise(function(ok, no){
+    queue.push(function(){
+      return relay({ action:"mediaData", path:a.url }).catch(function(){ return jsonp(a.url); }).then(function(d){
+        if(!d || !d.ok){ var e = new Error((d && d.error) || "Couldn't open this file"); e.expired = !!(d && d.expired); throw e; }
+        var bin = atob(d.base64), u = new Uint8Array(bin.length); for(var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+        var mime = (a.mimeType || d.mimeType || "application/octet-stream").split(";")[0];
+        return { bytes:u, mime:mime, name:a.name || d.filename || "", url:URL.createObjectURL(new Blob([u], { type:mime })) };
+      }).then(ok, function(e){ if(!e.expired) delete mediaCache[k]; no(e); });
     });
+    pump();
+  });
+  return mediaCache[k];
+}
+function extOf(a){ var m = /\.([a-z0-9]{2,5})(?:\?|$)/i.exec(a.name || a.url || ""); return (m ? m[1] : (String(a.mimeType || "").split(";")[0].split("/")[1] || "")).toLowerCase(); }
+function goneBox(what){ return el("div", "gone", icon("alert") + "<span><b>" + what + " no longer available</b>WhatsApp deletes files after about 7 days and this one wasn't saved in time. Ask the customer to send it again.</span>"); }
 
-    mediaRecorder.addEventListener("stop", function(){
-      stream.getTracks().forEach(function(t){ t.stop(); }); // release the mic
-      var blob = new Blob(recordedChunks, { type: mediaRecorder.mimeType || "audio/webm" });
-      uploadAndSendAttachment(blob, "Uploading voice message…");
-    });
+var seen = window.IntersectionObserver && new IntersectionObserver(function(es){
+  es.forEach(function(e){ if(e.isIntersecting){ seen.unobserve(e.target); e.target._load(); } });
+}, { root:$("thread"), rootMargin:"300px" });
 
-    mediaRecorder.start();
-    recordingStartedAt = Date.now();
-    $("record-btn").textContent = "⏹";
-    $("record-btn").classList.add("recording");
-    $("upload-status").style.display = "block";
-    recordingTimerInterval = setInterval(function(){
-      var secs = Math.floor((Date.now() - recordingStartedAt) / 1000);
-      var mm = Math.floor(secs / 60);
-      var ss = String(secs % 60).padStart(2, "0");
-      $("upload-status").textContent = "Recording… " + mm + ":" + ss;
-    }, 500);
+function renderAttachment(a, m){
+  var wrap = el("div", "media"), remote = /^https?:/.test(a.url || "");
+  if(a.type === "image" || a.type === "sticker"){
+    var p = btn("photo", '<span class="ph"><span class="spin"></span>Loading photo…</span>', function(){ openViewer(a, m); }, "Open photo");
+    var show = function(src, fail){
+      var stick = nearBottom(), im = new Image(); im.alt = "Photo";
+      im.onload = function(){ p.innerHTML = ""; p.style.minHeight = 0; p.appendChild(im); if(stick) $("thread").scrollTop = $("thread").scrollHeight; };
+      im.onerror = fail; im.src = src;
+    };
+    var viaRelay = function(){
+      getMedia(a).then(function(f){ show(f.url, function(){ p.innerHTML = '<span class="ph">' + icon("image") + "Tap to open</span>"; }); }, function(e){
+        if(e.expired) wrap.replaceChildren(goneBox("Photo"));
+        else p.innerHTML = '<span class="ph">' + icon("retry") + "Couldn't load. Tap to try again</span>";
+      });
+    };
+    p._load = function(){ remote ? show(a.url, viaRelay) : viaRelay(); };
+    seen ? seen.observe(p) : p._load();
+    wrap.appendChild(p); return wrap;
+  }
+  var ext = extOf(a), v = a.type === "video", au = a.type === "audio";
+  var cls = v || au ? "play" : ext === "pdf" ? "pdf" : /^(xlsx?|csv)$/.test(ext) ? "sheet" : /^docx?$/.test(ext) ? "doc" : "";
+  var name = v ? "Video" : au ? "Voice message" : (a.name || "Document");
+  wrap.appendChild(btn("file", '<span class="ic ' + cls + '">' + icon(v || au ? "play" : "file") + '</span><span style="min-width:0"><b>' + esc(name) + "</b><small>" + (v || au ? "Tap to play" : (ext && ext.length < 5 ? ext.toUpperCase() + "  ·  " : "") + "Tap to open") + "</small></span>", function(){
+    openViewer(a, m, function(){ wrap.replaceChildren(goneBox(name)); });
+  }));
+  return wrap;
+}
+function templateHeader(tpl){
+  var h = tpl && comp(tpl, "HEADER"), f = h && String(h.format || "").toUpperCase(), u = h && h.example && h.example.header_handle && h.example.header_handle[0];
+  if(!h || f === "TEXT") return null;
+  var wrap = el("div", "media"), web = /^https:/.test(u || "");
+  if(f === "IMAGE" && web){
+    var a = el("a", "photo"); a.href = u; a.target = "_blank"; a.rel = "noopener"; a.title = "Open image";
+    var im = new Image(); im.alt = "Template image"; im.src = u; im.onerror = function(){ a.innerHTML = '<span class="ph">' + icon("image") + "Image attached</span>"; };
+    a.appendChild(im); wrap.appendChild(a); return wrap;
+  }
+  var l = el(web ? "a" : "div", "file", '<span class="ic pdf">' + icon(f === "VIDEO" ? "play" : "file") + '</span><span><b>' + (f === "VIDEO" ? "Video" : f === "IMAGE" ? "Image" : "Document") + " attached</b>" + (web ? "<small>Tap to open</small>" : "") + "</span>");
+  if(web){ l.href = u; l.target = "_blank"; l.rel = "noopener"; l.style.color = "inherit"; l.style.textDecoration = "none"; }
+  wrap.appendChild(l); return wrap;
+}
+
+/* ---- full-screen viewer: photos, video, audio and PDFs ---- */
+var viewSeq = 0, viewBack = null;
+function openViewer(a, m, onGone){
+  var my = ++viewSeq, body = $("vbody"); viewBack = document.activeElement;
+  $("viewer").hidden = false; $("vclose").focus();
+  $("vname").textContent = a.name || { image:"Photo", sticker:"Sticker", video:"Video", audio:"Voice message" }[a.type] || "Document";
+  $("vopen").hidden = $("vsave").hidden = true;
+  body.innerHTML = '<div class="state"><div class="spin"></div>Opening…</div>';
+  getMedia(a).then(function(f){
+    if(my !== viewSeq) return;
+    var ext = extOf(a) || "file", kind = f.mime.split("/")[0];
+    $("vopen").hidden = $("vsave").hidden = false;
+    $("vopen").onclick = function(){ window.open(f.url, "_blank"); };
+    $("vsave").href = f.url; $("vsave").download = f.name || ("whatsapp-" + msgTime(m).toISOString().slice(0,10) + "." + (ext === "jpeg" ? "jpg" : ext));
+    body.innerHTML = "";
+    if(kind === "image"){ var im = new Image(); im.alt = "Photo"; im.src = f.url; body.appendChild(im); }
+    else if(kind === "video" || kind === "audio"){ var v = document.createElement(kind); v.controls = true; v.autoplay = true; v.src = f.url; v.style.margin = "auto"; body.appendChild(v); }
+    else if(f.mime === "application/pdf" || ext === "pdf") showPdf(f, body, my);
+    else body.appendChild(el("div", "state", "<b>" + esc(f.name || "Document") + "</b>This file type can't be previewed here. Use Download above to open it."));
+  }, function(e){
+    if(my !== viewSeq) return;
+    if(e.expired && onGone) onGone();
+    body.innerHTML = ""; body.appendChild(el("div", "state", e.expired ? "<b>File no longer available</b>WhatsApp deletes files after about 7 days. Ask the customer to send it again." : "<b>Couldn't open this file</b>" + esc(friendlyError(e))));
+  });
+}
+var PDFJS = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/";
+function pdfLib(){
+  return window.pdfjsLib ? Promise.resolve(window.pdfjsLib) : new Promise(function(ok, no){
+    var s = document.createElement("script"); s.src = PDFJS + "pdf.min.js"; s.onerror = no;
+    s.onload = function(){ window.pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS + "pdf.worker.min.js"; ok(window.pdfjsLib); };
+    document.head.appendChild(s);
+  });
+}
+function showPdf(f, body, my){
+  body.innerHTML = '<div class="state"><div class="spin"></div>Opening PDF…</div>';
+  pdfLib().then(function(lib){ return lib.getDocument({ data:f.bytes.slice() }).promise; }).then(function(doc){
+    if(my !== viewSeq) return;
+    body.innerHTML = ""; var max = Math.min(doc.numPages, 40);
+    (function next(n){
+      if(n > max || my !== viewSeq){ if(doc.numPages > max && my === viewSeq) body.appendChild(el("div", "state", "Showing the first " + max + " of " + doc.numPages + " pages. Download the file to see the rest.")); return; }
+      return doc.getPage(n).then(function(pg){
+        var w = Math.min(body.clientWidth - 16, 900), dpr = Math.min(window.devicePixelRatio || 1, 2), vp = pg.getViewport({ scale: w / pg.getViewport({ scale:1 }).width * dpr });
+        var c = document.createElement("canvas"); c.width = vp.width; c.height = vp.height; c.style.width = w + "px"; body.appendChild(c);
+        return pg.render({ canvasContext:c.getContext("2d"), viewport:vp }).promise;
+      }).then(function(){ return next(n + 1); });
+    })(1);
+  }).catch(function(e){ console.error(e); if(my === viewSeq) body.innerHTML = '<div class="state"><b>Preview not available</b>Use New tab or Download above to open this PDF.</div>'; });
+}
+function closeViewer(){ viewSeq++; $("viewer").hidden = true; $("vbody").innerHTML = ""; if(viewBack && viewBack.isConnected) viewBack.focus(); }
+$("vclose").addEventListener("click", closeViewer);
+document.addEventListener("keydown", function(e){ if(e.key === "Escape"){ if(!$("viewer").hidden) closeViewer(); else closePicker(); } });
+
+/* ========================================================================= SENDING */
+function sendApi(extra){
+  var p = { accountId:CONFIG.ZERNIO_ACCOUNT_ID, message:"" }; Object.keys(extra).forEach(function(k){ p[k] = extra[k]; });
+  return zernio("/inbox/conversations/" + encodeURIComponent(S.convId) + "/messages", "POST", p);
+}
+function refreshSoon(){ return refresh().catch(function(){}).then(function(){ setTimeout(function(){ refresh().catch(function(){}); }, 2000); }); }
+function sendText(){
+  var box = $("box"), text = box.value.trim(); if(!text || !S.convId) return;
+  var tmp = { id:"tmp" + Date.now(), direction:"outgoing", message:text, createdAt:new Date().toISOString(), deliveryStatus:"pending", metadata:S.replyTo ? { quotedMessageId:S.replyTo } : {} };
+  var body = { message:text }; if(S.replyTo) body.replyTo = S.replyTo;
+  box.value = ""; fitBox(); cancelReply(); setStatus(""); S.pending.push(tmp); renderThread(true);
+  function drop(){ S.pending = S.pending.filter(function(x){ return x !== tmp; }); }
+  sendApi(body).then(function(){ return refresh().catch(function(){}); }).then(function(){ drop(); renderThread(true); refreshSoon(); }, function(err){
+    console.error(err); drop(); renderThread(); if(!box.value){ box.value = text; fitBox(); }
+    setStatus("Not sent. " + friendlyError(err), true);
+  });
+}
+var LIMIT = { image:5, video:16, audio:16, document:30 };
+function uploadAndSend(file, label){
+  var mime = (file.type || "application/octet-stream").split(";")[0];
+  var type = /^image\/(jpeg|png)$/.test(mime) ? "image" : /^video\//.test(mime) ? "video" : /^audio\//.test(mime) ? "audio" : "document";
+  if(file.size > LIMIT[type] * 1048576){ setStatus("This file is too big. The limit for " + ({ image:"photos", document:"documents" }[type] || type) + " is " + LIMIT[type] + " MB.", true); return; }
+  setStatus("Sending " + label + "…"); $("attach").disabled = $("send").disabled = true;
+  new Promise(function(ok, no){ var r = new FileReader(); r.onload = function(){ ok(r.result.split(",")[1]); }; r.onerror = function(){ no(new Error("Couldn't read the file")); }; r.readAsDataURL(file); })
+    .then(function(b64){ return relay({ action:"uploadMedia", fileBase64:b64, mimeType:mime, filename:file.name || label }); })
+    .then(function(j){
+      var z = j.zernioBody || {}, url = z.publicUrl || z.url;
+      if(!url) throw new Error(j.error || z.error || "The file upload failed");
+      return sendApi({ attachmentUrl:url, attachmentType:type });
+    })
+    .then(function(){ setStatus(""); return refreshSoon(); })
+    .catch(function(err){ console.error(err); setStatus("Not sent. " + friendlyError(err), true); })
+    .finally(function(){ $("attach").disabled = $("send").disabled = false; });
+}
+$("attach").addEventListener("click", function(){ $("file").click(); });
+$("file").addEventListener("change", function(){ var f = this.files[0]; this.value = ""; if(f) uploadAndSend(f, f.name); });
+
+/* ---- voice: only formats WhatsApp accepts (it rejects WebM) ---- */
+var recorder = null, recTimer = null;
+function voiceType(){
+  return window.MediaRecorder && ["audio/mp4;codecs=mp4a.40.2","audio/ogg;codecs=opus"].find(function(t){ return MediaRecorder.isTypeSupported(t); });
+}
+function toggleRecord(){
+  if(recorder){ recorder.stop(); return; }
+  var type = voiceType();
+  if(!type){ setStatus("This browser can't record in a format WhatsApp accepts. Attach an audio file instead.", true); return; }
+  navigator.mediaDevices.getUserMedia({ audio:true }).then(function(stream){
+    var parts = [], t0 = Date.now(); recorder = new MediaRecorder(stream, { mimeType:type });
+    recorder.ondataavailable = function(e){ if(e.data.size) parts.push(e.data); };
+    recorder.onstop = function(){
+      stream.getTracks().forEach(function(t){ t.stop(); }); clearInterval(recTimer); recorder = null; setStatus(""); paintSend();
+      if(Date.now() - t0 < 700) return;
+      var mime = type.split(";")[0], f = new File(parts, "voice." + (mime === "audio/mp4" ? "m4a" : "ogg"), { type:mime }); uploadAndSend(f, "voice message");
+    };
+    recorder.start(); paintSend();
+    var tick = function(){ var s = Math.floor((Date.now() - t0) / 1000); setStatus("Recording " + Math.floor(s/60) + ":" + String(s%60).padStart(2,"0") + ". Tap the red button to send."); }; tick(); recTimer = setInterval(tick, 500);
+  }).catch(function(e){ console.error(e); setStatus("The microphone is blocked here. Allow it in the browser, or attach an audio file.", true); });
+}
+function paintSend(){
+  var b = $("send"), hasText = !!$("box").value.trim(), mic = !hasText && !recorder && !!voiceType();
+  b.innerHTML = icon(recorder ? "stop" : mic ? "mic" : "send"); b.className = "cbtn" + (recorder ? " rec" : "");
+  b.title = recorder ? "Stop and send" : mic ? "Record a voice message" : "Send"; b.setAttribute("aria-label", b.title);
+}
+function fitBox(){ var b = $("box"); b.style.height = "44px"; b.style.height = Math.max(44, Math.min(b.scrollHeight + 2, 130)) + "px"; paintSend(); }
+$("box").addEventListener("input", fitBox);
+$("box").addEventListener("keydown", function(e){ if(e.key === "Enter" && !e.shiftKey && !e.isComposing){ e.preventDefault(); sendText(); } });
+$("send").addEventListener("click", function(){ $("box").value.trim() && !recorder ? sendText() : voiceType() || recorder ? toggleRecord() : $("box").focus(); });
+
+/* =========================================================================
+   TEMPLATES — grouped, colour-coded, and matched against this chat's own
+   history to show what this lead has already been sent.
+   ========================================================================= */
+var GROUPS = [
+  { id:"first",   name:"First contact",        icon:"wave",     c:"#0E7C66", s:"#EEF9F6", re:/initial_(msg|whatsapp)|enquiry_received|application_ack|speaking_soon/ },
+  { id:"call",    name:"Call follow-up",       icon:"phone",    c:"#C2500A", s:"#FFF5EE", re:/contact_attempt|response_awaited/ },
+  { id:"meeting", name:"Meetings",             icon:"calendar", c:"#3557C4", s:"#F1F4FE", re:/meeting|_closer_/ },
+  { id:"docs",    name:"Documents and details",icon:"file",     c:"#7A3FB0", s:"#F8F2FD", re:/presentation|investment|menu|sales_profit|sample_pl|term_sheet|details|pdf/ },
+  { id:"retarget",name:"Win back",             icon:"retry",    c:"#B0286A", s:"#FDF1F6", re:/retarget|location/ },
+  { id:"close",   name:"Closing messages",     icon:"flag",     c:"#4B5A63", s:"#F2F5F6", re:/last_5th|enquiry_closed/ },
+  { id:"other",   name:"Orders and internal",  icon:"box",      c:"#6B5B3E", s:"#F8F5EF", re:/./ }
+];
+// Checked in this order so e.g. "retarget_after_meeting" lands in Win back, not Meetings.
+var GROUP_ORDER = ["retarget","close","meeting","call","first","docs","other"];
+function groupOf(name){
+  if(/transactional|digitalbill|digest/.test(name)) return GROUPS[6];
+  if(/bangalore_last_3/.test(name)) return GROUPS[4];
+  var id = GROUP_ORDER.find(function(g){ return GROUPS.find(function(x){ return x.id === g; }).re.test(name); });
+  return GROUPS.find(function(x){ return x.id === id; });
+}
+function titleOf(name){
+  return CONFIG.TEMPLATE_TITLES[name] || (function(t){ return t.charAt(0).toUpperCase() + t.slice(1); })(name.replace(/_/g, " ").replace(/\b(zomoz|utility|msg\d*)\b/g, "").replace(/\s+/g, " ").trim() || name);
+}
+function comp(t, type){ return (t.components || []).find(function(c){ return c.type === type; }); }
+function bodyOf(t){ return comp(t, "BODY") || { text:"" }; }
+function findTemplate(name, lang){ var l = (S.templates || []).filter(function(t){ return t.name === name; }); return l.find(function(t){ return t.language === lang; }) || l[0]; }
+
+function loadTemplates(){
+  S.tplError = null;
+  zernio("/whatsapp/templates", "GET", { accountId:CONFIG.ZERNIO_ACCOUNT_ID }).then(function(b){
+    S.templates = (b.templates || []).filter(function(t){ return t.status === "APPROVED"; });
+    renderTemplates(); if(S.messages.length) renderThread();
   }).catch(function(err){
-    console.error(err);
-    alert("Couldn't access the microphone: " + err.message);
+    console.error(err); $("list").innerHTML = "";
+    var n = el("div", "none", "Couldn't load templates.<br>" + esc(friendlyError(err)) + "<br><br>"); n.appendChild(btn("primary", icon("retry") + "Try again", loadTemplates)); $("list").appendChild(n);
+  });
+}
+// Every template message in the chat carries its template name and delivery status.
+function historyFor(name){
+  var h = S.messages.filter(function(m){ return isOut(m) && m.metadata && m.metadata.templateName === name; });
+  var good = h.filter(function(m){ return m.deliveryStatus !== "failed"; });
+  return { good:good, last:good[good.length - 1], failed:!good.length && h.length ? h[h.length - 1] : null };
+}
+function chipFor(h){
+  if(h.last){
+    var st = h.last.deliveryStatus, read = st === "read" || st === "played";
+    return '<span class="chip ' + (read ? "read" : "sent") + '">' + icon(read || st === "delivered" ? "ticks" : "tick") + (read ? "Read" : st === "delivered" ? "Delivered" : "Sent") + " · " + dayLabel(msgTime(h.last)) + (h.good.length > 1 ? " · " + h.good.length + " times" : "") + "</span>";
+  }
+  if(h.failed) return '<span class="chip failed">' + icon("alert") + "Failed · " + dayLabel(msgTime(h.failed)) + "</span>";
+  return '<span class="chip">Not sent</span>';
+}
+function renderTemplates(){
+  if(!S.templates) return;
+  var all = S.templates.map(function(t){ return { t:t, h:historyFor(t.name), g:groupOf(t.name), title:titleOf(t.name) }; });
+  var q = S.q.toLowerCase(), hit = all.filter(function(x){ return !q || (x.title + " " + x.t.name + " " + bodyOf(x.t).text).toLowerCase().indexOf(q) >= 0; });
+  var sent = hit.filter(function(x){ return x.h.last; }), not = hit.filter(function(x){ return !x.h.last; });
+  $("tabs").innerHTML = "";
+  [["all","All",hit],["not","Not sent",not],["sent","Sent",sent]].forEach(function(d){
+    var b = btn("", d[1] + " (" + d[2].length + ")", function(){ S.tab = d[0]; renderTemplates(); $("list").scrollTop = 0; }); b.setAttribute("aria-pressed", S.tab === d[0]); $("tabs").appendChild(b);
+  });
+  var show = S.tab === "sent" ? sent : S.tab === "not" ? not : hit, list = $("list"), top = list.scrollTop; list.innerHTML = "";
+  if(!show.length){ list.appendChild(el("div", "none", q ? "No templates match your search." : S.tab === "sent" ? "No templates sent to this lead yet." : "Every template has been sent.")); return; }
+  if(S.tab === "sent") show.sort(function(a,b){ return msgTime(b.h.last) - msgTime(a.h.last); }).forEach(function(x){ list.appendChild(card(x)); });
+  else GROUPS.forEach(function(g){
+    var xs = show.filter(function(x){ return x.g === g; }); if(!xs.length) return;
+    var h = el("div", "ghead", icon(g.icon) + g.name); h.style.setProperty("--g", g.c); list.appendChild(h); xs.forEach(function(x){ list.appendChild(card(x)); });
+  });
+  list.scrollTop = top;
+}
+function card(x){
+  var hd = comp(x.t, "HEADER"), kind = hd && { IMAGE:"With image", DOCUMENT:"With document", VIDEO:"With video" }[String(hd.format).toUpperCase()];
+  var c = btn("card", '<span class="tile">' + icon(x.g.icon) + '</span><span class="cb"><b>' + esc(x.title) + "</b><p>" + esc(bodyOf(x.t).text.replace(/^\*?(Hi|Hello|Hey)[^\n]*\n+/, "").replace(/[*_]/g, "").replace(/\{\{[^}]+\}\}/g, "…").replace(/\s+/g, " ")) + "</p>" + chipFor(x.h) + (kind ? '<span class="kind">' + kind + "</span>" : "") + "</span>", function(){ openTemplate(x.t); });
+  c.style.setProperty("--g", x.g.c); c.style.setProperty("--gs", x.g.s); return c;
+}
+
+/* ---- one template: preview, fill, send ---- */
+function varsOf(t){
+  var body = bodyOf(t), ex = (body.example && body.example.body_text && body.example.body_text[0]) || [], named = (body.example && body.example.body_text_named_params) || [];
+  var r = S.record || {}, seenKeys = {}, out = [], re = /\{\{\s*([^}]+?)\s*\}\}/g, m;
+  var meet = r[CONFIG.MEETING_FIELD] ? new Date(r[CONFIG.MEETING_FIELD]) : null, senior = r[CONFIG.SENIOR_FIELD];
+  if(meet && isNaN(meet)) meet = null;
+  while((m = re.exec(body.text))){
+    var key = m[1]; if(seenKeys[key]) continue; seenKeys[key] = 1;
+    var before = body.text.slice(Math.max(0, m.index - 45), m.index).replace(/[*_]/g, ""), after = body.text.slice(re.lastIndex, re.lastIndex + 25).replace(/[*_]/g, "");
+    var sample = (/^\d+$/.test(key) ? ex[key - 1] : ex[out.length]) || (named[out.length] && named[out.length].example) || "", f = { key:key, label:"Detail " + (out.length + 1), value:"", sample:sample };
+    if(/(^|\n)\s*(Hi|Hello|Hey|Dear)\s*$/i.test(before)){ f.label = "Customer name"; f.value = S.name; }
+    else if(/\bRef:?\s*$/i.test(before)){ f.label = "Lead number"; f.value = r[CONFIG.REF_FIELD] || ""; }
+    else if(/^\s*attempt/i.test(after)){ f.label = "Attempt number"; var a = /\b(\d(?:st|nd|rd|th))\b/i.exec(r[CONFIG.STATUS_FIELD] || ""); f.value = a ? a[1] : ""; }
+    else if(/(confirmed for|meeting on)\s*$/i.test(before)){ f.label = "Meeting date"; if(meet) f.value = meet.toLocaleDateString("en-IN", { day:"numeric", month:"long", year:"numeric" }); }
+    else if(/\}\}\s*at\s*$/i.test(before)){ f.label = "Meeting time"; if(meet) f.value = clock(meet); }
+    else if(/\}\}\s*with\s*$/i.test(before) || /passed them to\s*$/i.test(before)){ f.label = "Meeting with"; f.value = (senior && senior.name) || ""; }
+    else if(/\}\}\s+-\s+$/.test(before)){ f.label = /^[\d\s+-]{8,}$/.test(sample) ? "Their phone number" : "Their role or phone number"; }
+    f.value = String(f.value || "").trim(); out.push(f);
+  }
+  // Values go out in number order, which isn't always the order in the text
+  // (one Shark Sports template mentions {{5}} before {{3}}).
+  if(out.every(function(v){ return /^\d+$/.test(v.key); })) out.sort(function(a, b){ return a.key - b.key; });
+  // A web-link button with a variable takes one more value after the body ones.
+  ((comp(t, "BUTTONS") || {}).buttons || []).forEach(function(b){ if(/\{\{/.test(b.url || "")) out.push({ key:null, label:"Link ending for “" + b.text + "”", value:"", sample:"" }); });
+  return out;
+}
+function paintPreview(){
+  var c = S.current, i = {}; c.vars.forEach(function(v){ if(v.key) i[v.key] = v; });
+  var slots = [], raw = bodyOf(c.t).text.replace(/\{\{\s*([^}]+?)\s*\}\}/g, function(_, k){ slots.push(i[k]); return "\uE002" + (slots.length - 1) + "\uE003"; });
+  $("pv-text").innerHTML = rich(raw).replace(/\uE002(\d+)\uE003/g, function(_, n){ var v = slots[+n]; return v.value ? '<span class="v">' + esc(v.value) + "</span>" : '<span class="v empty">' + esc(v.label) + "</span>"; });
+}
+function openTemplate(t){
+  S.current = { t:t, vars:varsOf(t), sending:false }; $("browse").style.display = "none";
+  var d = $("detail"), c = S.current; d.hidden = false; d.innerHTML = "";
+  var head = el("div", "phead"); head.style.paddingLeft = "8px";
+  head.appendChild(btn("pbtn", icon("back"), closeTemplate, "Back to templates")); head.appendChild(el("h2", "", esc(titleOf(t.name))));
+  head.appendChild(btn("pbtn", icon("close"), function(){ closeTemplate(); togglePanel(false); }, "Close templates")); d.appendChild(head);
+  var sc = el("div", "scroll"), stage = el("div", "stage"), b = el("div", "bubble"), hd = templateHeader(t), th = comp(t, "HEADER");
+  if(hd) b.appendChild(hd); else if(th && th.text) b.appendChild(el("b", "", esc(th.text)));
+  var tx = el("div", "text"); tx.id = "pv-text"; b.appendChild(tx);
+  if(comp(t, "FOOTER")) b.appendChild(el("div", "foot", esc(comp(t, "FOOTER").text)));
+  var bs = (comp(t, "BUTTONS") || {}).buttons || []; if(bs.length) b.appendChild(el("div", "qr", bs.map(function(x){ return "<span>" + esc(x.text) + "</span>"; }).join("")));
+  stage.appendChild(b); sc.appendChild(stage);
+  var h = historyFor(t.name);
+  if(h.last) sc.appendChild(el("div", "note", "Already sent to this lead " + (h.good.length > 1 ? h.good.length + " times. Last on " : "on ") + dayLabel(msgTime(h.last)) + ", " + clock(msgTime(h.last)) + "."));
+  else if(h.failed) sc.appendChild(el("div", "note", "The last try on " + dayLabel(msgTime(h.failed)) + " was not delivered. " + esc(friendlyError((h.failed.deliveryError || {}).message || ""))));
+  if(c.vars.length){
+    var f = el("div", "form", "<h3>Check these details</h3>");
+    c.vars.forEach(function(v, n){
+      var w = el("div", "fld", '<label for="tv' + n + '">' + esc(v.label) + '</label><input id="tv' + n + '" autocomplete="off">'), inp = w.querySelector("input");
+      inp.value = v.value; inp.placeholder = v.sample ? "Example: " + v.sample : "";
+      inp.addEventListener("input", function(){ v.value = inp.value.replace(/\s+/g, " ").trim(); w.classList.remove("miss"); $("pf-err").hidden = true; paintPreview(); });
+      f.appendChild(w); v.box = w;
+    }); sc.appendChild(f);
+  }
+  d.appendChild(sc);
+  var ft = el("div", "pfoot", '<p id="pf-err" role="alert" hidden></p>'), go = btn("primary", icon("send") + (h.last ? "Send again" : "Send template"), sendTemplate); go.id = "tpl-send"; ft.appendChild(go); d.appendChild(ft);
+  paintPreview();
+}
+function closeTemplate(){ S.current = null; $("detail").hidden = true; $("detail").innerHTML = ""; $("browse").style.display = "contents"; renderTemplates(); }
+function sendTemplate(){
+  var c = S.current; if(!c || c.sending) return;
+  var err = $("pf-err"), miss = c.vars.filter(function(v){ v.box.classList.toggle("miss", !v.value); return !v.value; });
+  if(!S.phone){ err.textContent = "This lead has no phone number."; err.hidden = false; return; }
+  if(miss.length){ err.textContent = "Please fill in: " + miss.map(function(v){ return v.label; }).join(", "); err.hidden = false; miss[0].box.querySelector("input").focus(); return; }
+  c.sending = true; err.hidden = true; var go = $("tpl-send"), label = go.innerHTML; go.disabled = true; go.textContent = "Sending…";
+  var p = { accountId:CONFIG.ZERNIO_ACCOUNT_ID, participantId:S.phone, platform:"whatsapp", templateName:c.t.name, templateLanguage:c.t.language };
+  if(c.vars.length) p.templateParams = c.vars.map(function(v){ return v.value; });
+  zernio("/inbox/conversations", "POST", p).then(function(){
+    toast("Template sent"); if(S.current === c) closeTemplate();
+    if(window.innerWidth < 900) togglePanel(false);
+    // Zernio can take a moment to list a brand-new chat, so look a few times.
+    [600, 2500, 6000].forEach(function(ms){ setTimeout(function(){ refresh().then(function(){ $("thread").scrollTop = $("thread").scrollHeight; }).catch(function(){}); }, ms); });
+  }).catch(function(e){
+    console.error(e); c.sending = false; if(S.current !== c){ toast("Template not sent. " + friendlyError(e)); return; }
+    go.disabled = false; go.innerHTML = label; err.textContent = "Not sent. " + friendlyError(e); err.hidden = false;
   });
 }
 
-function stopRecording(){
-  if(mediaRecorder && mediaRecorder.state !== "inactive"){
-    mediaRecorder.stop();
-  }
-  clearInterval(recordingTimerInterval);
-  $("record-btn").textContent = "🎤";
-  $("record-btn").classList.remove("recording");
+/* ========================================================================= PANEL, TEXT SIZE, START */
+function togglePanel(on){ $("panel").hidden = on === undefined ? !$("panel").hidden : !on; $("tpl-open").setAttribute("aria-expanded", !$("panel").hidden); }
+$("tpl-open").addEventListener("click", function(){ togglePanel(); });
+$("closed-btn").addEventListener("click", function(){ togglePanel(true); });
+$("panel-close").addEventListener("click", function(){ togglePanel(false); });
+$("q").addEventListener("input", function(){ S.q = this.value.trim(); renderTemplates(); });
+var SIZES = [14.5, 16, 18, 20], size = SIZES.indexOf(parseFloat(store("waTextSize"))); if(size < 0) size = 1;
+function setSize(n){
+  size = Math.max(0, Math.min(SIZES.length - 1, n)); store("waTextSize", String(SIZES[size]));
+  document.documentElement.style.setProperty("--fs", SIZES[size] + "px"); $("fs-down").disabled = size === 0; $("fs-up").disabled = size === SIZES.length - 1; fitBox();
 }
+$("fs-down").addEventListener("click", function(){ setSize(size - 1); });
+$("fs-up").addEventListener("click", function(){ setSize(size + 1); });
+setSize(size); togglePanel(window.innerWidth >= 900);
 
-$("record-btn").addEventListener("click", function(){
-  if(mediaRecorder && mediaRecorder.state === "recording"){
-    stopRecording();
-  } else {
-    startRecording();
-  }
-});
-
-$("send-btn").addEventListener("click", function(){
-  var box = $("msg-box");
-  var text = box.value.trim();
-  if(!text || !state.conversationId) return;
-  $("send-btn").disabled = true;
-  var replyToId = state.replyTo && state.replyTo.id;
-  sendMessage(state.conversationId, CONFIG.ZERNIO_ACCOUNT_ID, text, null, replyToId)
-    .then(function(){
-      box.value = "";
-      state.replyTo = null;
-      $("reply-banner").style.display = "none";
-      return refreshMessages();
-    })
-    .catch(function(err){
-      console.error(err);
-      alert("Message failed to send — you may be outside the 24-hour reply window, which requires a template.");
-    })
-    .finally(function(){ $("send-btn").disabled = false; });
-});
-
-$("reply-banner-cancel").addEventListener("click", function(){
-  state.replyTo = null;
-  $("reply-banner").style.display = "none";
-});
-
-$("msg-box").addEventListener("keydown", function(e){
-  if(e.key === "Enter" && !e.shiftKey){
-    e.preventDefault();
-    $("send-btn").click();
-  }
-});
-
-$("template-toggle-btn").addEventListener("click", function(){
-  var isOpen = $("cold-start").style.display !== "none";
-  $("cold-start").style.display = isOpen ? "none" : "block";
-  $("template-toggle-btn").textContent = isOpen ? "Send a template message" : "Hide template form";
-});
-
-/* =========================================================================
-   TEMPLATE SELECTION, PREVIEW, AND DYNAMIC PARAM FIELDS
-   ========================================================================= */
-var TEMPLATES_BY_NAME = {};
-
-function escapeHtml(s){
-  return String(s == null ? "" : s).replace(/[&<>"]/g, function(c){
-    return ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"})[c];
-  });
-}
-
-function bodyComponentOf(template){
-  return (template.components || []).find(function(c){ return c.type === "BODY"; });
-}
-
-// Pulls the variable name hints Zernio/Meta provide (e.g. "riderName",
-// "orderID") so fields can be labeled meaningfully instead of just
-// "Variable 1", "Variable 2" — falls back to generic numbering if a
-// template doesn't have examples attached.
-function paramLabelsFor(template){
-  var body = bodyComponentOf(template);
-  if(!body) return [];
-  var count = (body.text.match(/\{\{\d+\}\}/g) || []).length;
-  var hints = body.example && body.example.body_text && body.example.body_text[0];
-  var labels = [];
-  for(var i = 0; i < count; i++){
-    labels.push(hints && hints[i] ? hints[i] : "Variable " + (i + 1));
-  }
-  return labels;
-}
-
-function renderTemplatePreview(template, values){
-  var body = bodyComponentOf(template);
-  var preview = $("tpl-preview");
-  if(!body){ preview.style.display = "none"; return; }
-  var html = escapeHtml(body.text).replace(/\{\{(\d+)\}\}/g, function(_, n){
-    var i = parseInt(n, 10) - 1;
-    var v = values[i];
-    return v ? '<span class="var">' + escapeHtml(v) + '</span>' : '<span class="var empty">{{' + n + '}}</span>';
-  });
-  preview.innerHTML = html.replace(/\n/g, "<br>");
-  preview.style.display = "block";
-}
-
-// Pulls flat, displayable fields off the currently loaded record for the
-// dropdown — skips Zoho's internal $-prefixed metadata fields, empty
-// values, and anything that isn't cleanly representable as plain text
-// (arrays, nested objects without a .name — e.g. subform data). Lookup
-// fields (Owner, related records) come back as {id, name, ...} objects,
-// so those use .name.
-function usableRecordFields(){
-  var record = state.record;
-  if(!record) return [];
-  return Object.keys(record)
-    .filter(function(key){ return key.indexOf("$") !== 0; })
-    .map(function(key){
-      var val = record[key];
-      if(val == null) return null;
-      if(typeof val === "string" || typeof val === "number"){
-        return { field: key, value: String(val) };
-      }
-      if(typeof val === "object" && !Array.isArray(val) && val.name){
-        return { field: key, value: String(val.name) };
-      }
-      return null;
-    })
-    .filter(Boolean)
-    .sort(function(a, b){ return a.field.localeCompare(b.field); });
-}
-
-function renderParamInputs(template){
-  var container = $("tpl-params-container");
-  container.innerHTML = "";
-  var labels = paramLabelsFor(template);
-  var fields = usableRecordFields();
-  var fieldOptions = '<option value="">— Pick a CRM field, or type below —</option>' +
-    fields.map(function(f){
-      return '<option value="' + escapeHtml(f.value) + '">' + escapeHtml(f.field) + ": " + escapeHtml(f.value) + '</option>';
-    }).join("");
-
-  labels.forEach(function(label, i){
-    var row = document.createElement("div");
-    row.className = "tpl-param-row";
-    var id = "tpl-param-" + i;
-    row.innerHTML =
-      '<label for="' + id + '">' + escapeHtml(label) + '</label>' +
-      '<select class="tpl-param-select" data-param-index="' + i + '">' + fieldOptions + '</select>' +
-      '<input id="' + id + '" data-param-index="' + i + '" placeholder="' + escapeHtml(label) + '">';
-    container.appendChild(row);
-  });
-  container.querySelectorAll(".tpl-param-select").forEach(function(select){
-    select.addEventListener("change", function(){
-      if(!this.value) return;
-      var idx = this.getAttribute("data-param-index");
-      $("tpl-param-" + idx).value = this.value;
-      updatePreviewFromInputs(template);
-    });
-  });
-  container.querySelectorAll("input").forEach(function(input){
-    input.addEventListener("input", function(){ updatePreviewFromInputs(template); });
-  });
-  updatePreviewFromInputs(template);
-}
-
-function currentParamValues(){
-  var inputs = Array.prototype.slice.call($("tpl-params-container").querySelectorAll("input"));
-  return inputs.map(function(i){ return i.value.trim(); });
-}
-
-function updatePreviewFromInputs(template){
-  renderTemplatePreview(template, currentParamValues());
-}
-
-function populateTemplateDropdown(templates){
-  TEMPLATES_BY_NAME = {};
-  var select = $("tpl-select");
-  select.innerHTML = "";
-  if(!templates.length){
-    select.innerHTML = '<option value="">No approved templates found</option>';
-    return;
-  }
-  select.innerHTML = '<option value="">Choose a template…</option>';
-  templates.forEach(function(t){
-    TEMPLATES_BY_NAME[t.name] = t;
-    var opt = document.createElement("option");
-    opt.value = t.name;
-    opt.textContent = t.name + " (" + t.category.toLowerCase() + ")";
-    select.appendChild(opt);
-  });
-}
-
-$("tpl-select").addEventListener("change", function(){
-  var template = TEMPLATES_BY_NAME[this.value];
-  if(!template){
-    $("tpl-preview").style.display = "none";
-    $("tpl-params-container").innerHTML = "";
-    $("tpl-send").disabled = true;
-    $("tpl-send").textContent = "Select a template";
-    return;
-  }
-  renderParamInputs(template);
-  $("tpl-send").disabled = false;
-  $("tpl-send").textContent = "Send template";
-});
-
-$("tpl-send").addEventListener("click", function(){
-  var template = TEMPLATES_BY_NAME[$("tpl-select").value];
-  if(!template || !state.phone) return;
-  var params = currentParamValues();
-  $("tpl-send").disabled = true;
-  $("tpl-send").textContent = "Sending…";
-  sendTemplateStart(state.phone, CONFIG.ZERNIO_ACCOUNT_ID, template.name, template.language, params)
-    .then(function(){
-      $("tpl-send").textContent = "Sent — opening chat…";
-      return loadConversationForPhone(state.phone, /* useRetry */ true);
-    })
-    .catch(function(err){
-      console.error(err);
-      alert("Couldn't send the template. Check it's still approved in Zernio.");
-    })
-    .finally(function(){
-      $("tpl-send").disabled = false;
-      $("tpl-send").textContent = "Send template";
-    });
-});
-
-$("lead-number").addEventListener("dblclick", function(){
-  var edited = prompt("Override the WhatsApp number used to search (digits, with country code):", state.phone || "");
-  if(edited){
-    state.phone = edited.replace(/[^\d]/g, "");
-    $("lead-number").textContent = "+" + state.phone;
-    loadConversationForPhone(state.phone).then(startPolling);
-  }
-});
-
-/* =========================================================================
-   BOOT
-   ========================================================================= */
 ZOHO.embeddedApp.on("PageLoad", function(data){
-  state.entity = data.Entity;
-  state.recordId = data.EntityId;
-  initRecord();
+  S.entity = data.Entity; S.recordId = Array.isArray(data.EntityId) ? data.EntityId[0] : data.EntityId; boot();
 });
 ZOHO.embeddedApp.init();
 </script>
