@@ -174,6 +174,8 @@
   .fld label{ display:block; font-weight:600; font-size:.92em; margin-bottom:5px; }
   .fld input{ width:100%; height:46px; border:1.5px solid #B9C4C0; border-radius:9px; padding:0 13px; background:#fff; }
   .fld input:focus{ outline:none; border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-soft); }
+  .fld select{ width:100%; height:42px; margin-top:6px; border:1px solid var(--line); border-radius:9px; padding:0 10px; background:var(--field); color:var(--accent-dk); font-size:.92em; font-weight:600; }
+  .fld select option{ color:var(--ink); font-weight:400; }
   .fld.miss input{ border-color:var(--red); }
   .note{ margin:14px 16px 0; padding:10px 13px; border-radius:9px; font-size:.9em; background:var(--amber-soft); color:var(--amber); }
   .pfoot{ padding:12px 16px; border-top:1px solid var(--line); flex:none; }
@@ -935,6 +937,23 @@ function varsOf(t){
   ((comp(t, "BUTTONS") || {}).buttons || []).forEach(function(b){ if(/\{\{/.test(b.url || "")) out.push({ key:null, label:"Link ending for “" + b.text + "”", value:"", sample:"" }); });
   return out;
 }
+// Every filled-in field on this lead, for the "Use a CRM field" list.
+function crmFields(){
+  var r = S.record || {};
+  return Object.keys(r).filter(function(k){ return k.charAt(0) !== "$" && k !== "id" && !/__s$/.test(k); }).map(function(k){
+    var v = r[k]; if(v && typeof v === "object" && !Array.isArray(v)) v = v.name;
+    if(Array.isArray(v)) v = v.every(function(x){ return typeof x === "string"; }) ? v.join(", ") : "";
+    if(typeof v !== "string" && typeof v !== "number") return null;
+    v = String(v).replace(/\s+/g, " ").trim();
+    var d = /^\d{4}-\d\d-\d\d(T.*)?$/.exec(v), label = k.replace(/_+/g, " ").trim(), list = [];
+    if(d){
+      var dt = new Date(d[1] ? v : v + "T00:00:00"); if(isNaN(dt)) return null;
+      list.push([label + (d[1] ? " (date)" : ""), dt.toLocaleDateString("en-IN", { day:"numeric", month:"long", year:"numeric" })]);
+      if(d[1]) list.push([label + " (time)", clock(dt)]);
+    } else if(v) list.push([label, v]);
+    return list;
+  }).filter(Boolean).reduce(function(a, b){ return a.concat(b); }, []).sort(function(a, b){ return a[0].localeCompare(b[0]); });
+}
 function paintPreview(){
   var c = S.current, i = {}; c.vars.forEach(function(v){ if(v.key) i[v.key] = v; });
   var slots = [], raw = bodyOf(c.t).text.replace(/\{\{\s*([^}]+?)\s*\}\}/g, function(_, k){ slots.push(i[k]); return "\uE002" + (slots.length - 1) + "\uE003"; });
@@ -957,10 +976,15 @@ function openTemplate(t){
   else if(h.failed) sc.appendChild(el("div", "note", "The last try on " + dayLabel(msgTime(h.failed)) + " was not delivered. " + esc(friendlyError((h.failed.deliveryError || {}).message || ""))));
   if(c.vars.length){
     var f = el("div", "form", "<h3>Check these details</h3>");
+    var opts = '<option value="">Use a CRM field…</option>' + crmFields().map(function(x){ return '<option value="' + esc(x[1]) + '">' + esc(x[0] + ": " + (x[1].length > 60 ? x[1].slice(0, 60) + "…" : x[1])) + "</option>"; }).join("");
     c.vars.forEach(function(v, n){
-      var w = el("div", "fld", '<label for="tv' + n + '">' + esc(v.label) + '</label><input id="tv' + n + '" autocomplete="off">'), inp = w.querySelector("input");
+      var w = el("div", "fld", '<label for="tv' + n + '">' + esc(v.label) + '</label><input id="tv' + n + '" autocomplete="off"><select aria-label="Use a CRM field for ' + esc(v.label) + '">' + opts + "</select>"), inp = w.querySelector("input");
       inp.value = v.value; inp.placeholder = v.sample ? "Example: " + v.sample : "";
       inp.addEventListener("input", function(){ v.value = inp.value.replace(/\s+/g, " ").trim(); w.classList.remove("miss"); $("pf-err").hidden = true; paintPreview(); });
+      w.querySelector("select").addEventListener("change", function(){
+        if(!this.value) return;
+        inp.value = this.value; this.value = ""; inp.dispatchEvent(new Event("input"));
+      });
       f.appendChild(w); v.box = w;
     }); sc.appendChild(f);
   }
